@@ -15,8 +15,10 @@ if __name__ == '__main__':
 struct Anchor { int key; float lv[40], air[20], fl[40]; };\nstatic const Anchor NEYS[] = {\n'''); F = lambda v: ','.join(f'{x:.1f}f' for x in v)
     st = []
     for d in R:
-        M, B, S = meas(d); c = cor.get(d['key']); 
+        M, B, S = meas(d); RAW = M.copy(); c = cor.get(d['key']); 
         if c is not None: M = M + c[0]; B = B + c[1]; S = np.maximum(.3, S * c[2])
+        n = np.arange(1, len(M) + 1); f0 = 440 * 2 ** ((d['key'] - 69) / 12); M = np.clip(M, RAW - 14, RAW + np.where(n > 8, 5, 14)); hi = n * f0 > 10500; j = int(np.argmax(hi)) if hi.any() else len(M)
+        M[j:] = np.minimum(RAW[j:] - 1, np.median(RAW[max(0, j - 4):j]))      # up there the loop would correct into nothing: as measured
         o.write(f"{{{d['key']},{{{F(np.maximum(M, -99))}}},{{{F(np.maximum(B, -99))}}},{{{F(np.minimum(S, 9))}}}}},\n")
         e, top, s = steady(d); L = 20 * np.log10(np.abs(d['A']) + 1e-6); a = int(np.argmax(e > top - 34)); n = min(NS, len(e) - a - 10); i = np.where(s)[0]; ref = groups(L[:, s]).mean(1) - e[s].mean(); cents = 1200 * np.log2(d['f0'] / np.median(d['f0'][s])); fade = np.clip((n - 1 - np.arange(n)) / 16, 0, 1)
         sm = lambda v: np.convolve(np.pad(v, 1, 'edge'), [.25, .5, .25], 'valid'); lv = np.minimum(sm(e[a:a + n]) - top, 1.5) * fade; ce = np.clip(sm(cents[a:a + n]), -110, 110) * fade; g = np.clip(np.array([sm(v) for v in groups(L[:, a:a + n]) - e[a:a + n] - ref[:, None]]), -14, 16) * fade
