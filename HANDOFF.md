@@ -1,9 +1,9 @@
 # HANDOFF - WÜSTENWIND (ney, all computed, no samples)
 
 ## State (23.12.2026)
-- SECOND engine: a real ney taken apart (11 notes E4..D6) and played by calculation. Listening round 2 is out (6 examples, no. 6 = real / ours in turn).
-- Sound core only: no plugin, no panel, no PR yet.
-- First of three separate plugins: WUESTENWIND (ney), then TRAUERKLOSS (duduk), then ZUPFKUCHEN (oud). SCALE, room and shell are built here so the others can take them.
+- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 2, SCALE and its own panel. PR with `test` + `hold`: the first Windows version to play.
+- 3 instruments: NEY, LOW NEY, BASS NEY. Presets INIT, CARAVAN (solo), NIGHT DUNES (chords), DEEP WELL (bass). SCALE is off at the start, HIJAZ on D is set.
+- Sister plugins: TRAUERKLOSS (duduk, engine from here), then ZUPFKUCHEN (oud).
 
 ## Decided
 - Based on PUSTEKUCHEN's solo engine (`dsp/alive.h`, branch test/first-sound, 0d8c886).
@@ -17,6 +17,13 @@
 - New recordings: `<midi>.wav` 48 kHz mono in a folder -> `dissect.py DIR X.pkl` -> `extract.py X.pkl ../dsp/measured.inc` -> `match.py X.pkl 5` (closed loop, 5 min), `match.py X.pkl 4 go` (continue; corrections in /tmp/cor.npy).
 - Source: github.com/Recipely-Team/airfret, commit 0c0d4cd, public/samples/ney (untouched beginnings; the later versions have edited attacks). Credit in the README, must go into the manual too.
 
+- `src/PluginProcessor.cpp`: `play` maps the key through maqam.h once, when it goes down (`tone[]`), `stop` lets the same tone go. SCALE, WHITE KEYS, MAQAM, ROOT, VOLUME, MPE are not part of a sound.
+- Test: `cmake -B build-tools -DWW_TOOLS=ON -DWW_FORMATS=VST3`, target `ww_test [picture dir]`: tuning, slides, MPE, every scale x root x key, changes under held keys, state, panel pictures.
+
+## Panel
+- `tools/design/desert.py` (dark|glow|ids), `front.py` (panel|knob), `assets.py RENDERDIR ../../res/gui` (also writes `src/Keys.h`), `icon.py`. `pip install bpy scipy`, about 60 minutes on two cores.
+- `Desert` in src/PluginEditor.cpp: light of the holes (`glow.jpg` per hole by column), embers, sand, stones of the disc. Click the glass: scale; a stone or name: root.
+
 ## Learned
 - Always put the real one next to ours as a picture (spectrogram): the first engine had the overtones upside down (2nd louder than the ground tone), the air was a flat carpet.
 - Air bands must be steep (two filters in a row), every second one with turned sign, or they leak and cancel.
@@ -24,6 +31,5 @@
 
 ## Open
 - Feedback on round 2. NOT measured: everything below E4, the LOW and BASS NEY (same column, scaled) and soft against loud (only one strength recorded).
-- SCALE in the plugin: map before noteOn, remember the tone per held key (switching while a key is held), two keys on one tone, tests for all scales x roots x keys.
-- Then: shell from PUSTEKUCHEN (CMakeLists, src, common), listening version with labels `test` + `hold`, panel, presets, manual, homepage.
+- Before 1.0: section zoom, welcome card, full manual + homepage card, plugin checker. Not checked: a real MPE keyboard, a DAW, a Mac.
 - Name checked only by a short web search, not in the trademark register.
