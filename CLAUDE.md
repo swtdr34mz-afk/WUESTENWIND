@@ -14,4 +14,3 @@
 ## This repo
 - Start with HANDOFF.md (state, decisions, code map, test).
 - A PR with the label `test` builds Windows only (a version to listen to).
-- The sound of DEEP CHOIR is final.
