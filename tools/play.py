@@ -5,7 +5,7 @@ SO = os.environ.get('NEY_SO', '/tmp/ney.so'); OUT = os.environ.get('NEY_OUT', '/
 E = C.CDLL(SO); F = C.c_float; V = C.c_void_p; PF = C.POINTER(F); I = C.c_int
 E.mk.restype = V; E.kill = getattr(E, 'del'); E.kill.argtypes = [V]; E.st.argtypes = [V, I, F]; E.on.argtypes = [V, I, F, F]; E.off.argtypes = [V, I]
 E.lean.argtypes = [V, F]; E.rn.argtypes = [V, PF, PF, I]; E.mq.argtypes = [I, I, I, I, PF]
-P = dict(inst=0, air=1, vib=2, vibhz=3, legato=4, slide=5, warm=6, life=7, inhale=8, room=9, size=10, vol=11, mono=12, expr=13, bend=14)
+P = dict(inst=0, air=1, vib=2, vibhz=3, legato=4, slide=5, warm=6, life=7, inhale=8, room=9, size=10, vol=11, mono=12, expr=13, bend=14, raw=15)
 HIJAZ, BAYATI, RAST, SABA, NAHAWAND, KURD, AJAM, SIKAH = range(8); D = 2
 def tone(key, scale, root=D, mode=1):
     c = F(); k = E.mq(key, mode, scale, root, C.byref(c)); return k, c.value
@@ -25,20 +25,28 @@ def render(ev, secs, curve=None, bend=None, scale=None, root=D, **s):
         if bend: E.st(e, 14, float(np.interp(t, [c[0] for c in bend], [c[1] for c in bend])))
         E.rn(e, l, r, B); out[p:p + B, 0] = l; out[p:p + B, 1] = r
     E.kill(e); return out
-def phrase(notes, t0=.4, seed=3):
-    """a person: time gives a little, long notes swell, graces come from the finger, not from the grid"""
-    rnd = random.Random(seed); ev = []; cv = [(0, .72)]; t = t0
-    for i, n in enumerate(notes):
-        d, k, v = n[:3]
-        if not k: cv += [(t + .02, .6), (t + d - .05, .7)]; t += d; continue
-        d *= 1 + rnd.uniform(-.04, .04); nx = notes[i + 1] if i + 1 < len(notes) else (0, 0, 0); a = t
-        if len(n) > 3:
-            for g in (n[3] if isinstance(n[3], tuple) else (n[3],)): h = rnd.uniform(.065, .095); ev.append((a, h + .015, g, v * .9)); a += h
-        ev.append((a, t + d - a + (.04 if nx[1] and nx[1] != k else -.05), k, v))
-        if d > 1.1: cv += [(t + .08, .66), (t + d * .45, 1.0), (t + d * .92, .60)]
-        else: cv.append((t + d / 2, .84))
-        t += d
-    return ev, cv, t
+def phrase(notes, t0=.4, seed=3, ease=1.):
+    """a person plays: (seconds, key, velocity[, grace key(s)[, how]]). how: p = a push of breath instead of a bound note, u = found from below, f = falls at the end.
+    Time breathes with the phrase, every long note is a small story of its own (soft, opening, letting go), graces come from the finger"""
+    rnd = random.Random(seed); ev = []; cv = [(0, .62)]; bd = [(0, 0)]; t = t0; ph = []; cur = []
+    for n in notes:
+        if n[1]: cur.append(n)
+        else: ph.append((cur, n[0])); cur = []
+    ph.append((cur, 0))
+    for c, rest in ph:
+        T = sum(n[0] for n in c); u = 0; cv.append((t - .03, .60))
+        for i, n in enumerate(c):
+            d, k, v = n[:3]; x = u / max(T, .1); u += d; how = n[4] if len(n) > 4 else ''; gr = n[3] if len(n) > 3 and n[3] else (); gr = gr if isinstance(gr, tuple) else (gr,)
+            lean = 1 + .10 * ease * (np.cos(2 * np.pi * x) * .5) + (.12 * ease if i == len(c) - 1 else 0); d = d * lean * (1 + rnd.uniform(-.05, .05)); nx = c[i + 1] if i + 1 < len(c) else None; a = t; arc = .74 + .24 * np.sin(np.pi * min(1, .12 + x * .95))
+            for g in gr: h = rnd.uniform(.055, .10); ev.append((a, h + .015, g, v * .9)); a += h
+            push = nx and ('p' in (nx[4] if len(nx) > 4 else '') or nx[1] == k); e = t + d + (.04 if nx and not push else -.045 if nx else -.02); ev.append((a, e - a, k, v))
+            if 'u' in how: q = rnd.uniform(.5, .9); bd += [(a - .001, 0), (a, -q), (a + .05, -q * .8), (a + rnd.uniform(.16, .24), 0)]
+            if 'f' in how: bd += [(e - .28, 0), (e, -rnd.uniform(.5, .9)), (e + .25, -.9), (e + .26, 0)]
+            if d > 1.0: q = rnd.uniform(.35, .6); cv += [(t + .10, arc - .16), (t + d * q, min(1, arc + .08)), (t + d * .80, arc - .04), (t + d * .97, arc - .24)]
+            else: cv.append((t + d * .5, arc + rnd.uniform(-.05, .05)))
+            t += d
+        t += rest * (1 + rnd.uniform(-.1, .15))
+    phrase.bend = sorted(bd); return ev, sorted(cv), t
 def save(name, x, db=-3):
     os.makedirs(OUT, exist_ok=True); x = x / np.abs(x).max() * 10 ** (db / 20); w = OUT + name + '.wav'; wavfile.write(w, 48000, (x * 32767).astype('i2'))
     subprocess.run(['ffmpeg', '-y', '-v', 'quiet', '-i', w, '-b:a', '256k', OUT + name + '.mp3'])
