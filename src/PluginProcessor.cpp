@@ -38,8 +38,8 @@ bool WuestenwindProcessor::isBusesLayoutSupported(const BusesLayout &l) const { 
 void WuestenwindProcessor::prepareToPlay(double sr, int block)
 {
     solo = al::Players(); group = al::Players();
-    solo.prepare((float)sr, &tones48->bank); group.prepare((float)sr, &tones48->bank); solo.s.mono = true; group.s.mono = false;
-    solo.s.volume = group.s.volume = .72f;
+    solo.prepare((float)sr); group.prepare((float)sr); solo.s.mono = true; group.s.mono = false;
+    solo.s.volume = .30f; group.s.volume = .16f; { uint32_t x = 0x2f6e2b1u; for (auto *q : { &solo, &group }) { q->dice.s = x += 0x9e3779b9u; q->turn = (float)(x >> 24) / 256.f; } }
     nheld = 0; soloNote = -1; pedal = false; for (auto &t : tone) t = { false, 0, 0, -1 }; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false);
     cc2 = cc11 = 1; wheel = press1 = 0; ease = 1; untilControls = 0; vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
     instNow = juce::roundToInt(value(INST)); polyNow = value(MODE) > .5f;
@@ -117,7 +117,7 @@ void WuestenwindProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::Mid
     for (int ch = 2; ch < buf.getNumChannels(); ch++) buf.clear(ch, 0, n);
     float e[3] {}; int note[3]; uint32_t age[3] {}, t = 0; std::fill(std::begin(note), std::end(note), -1);
     auto see = [&](int in, int key, bool gate, uint32_t when, float b) { e[in] = juce::jmax(e[in], juce::jlimit(0.f, 1.f, b)); if (gate && (note[in] < 0 || when >= age[in])) { note[in] = key; age[in] = when; } };
-    for (auto *q : { &group, &solo }) for (auto &p : q->v) if (p.on) { see(p.in, p.key, p.gate, p.age, p.env * p.dyn); if (p.gate) t |= 1u << (((juce::roundToInt(24 * std::log2(p.f / 261.6256f)) % 24) + 24) % 24); }
+    for (auto *q : { &group, &solo }) for (auto &p : q->v) if (p.on) { see(p.in, p.key, p.gate, p.age, p.env * p.curDyn); if (p.gate) t |= 1u << (((juce::roundToInt(24 * std::log2(p.f / 261.6256f)) % 24) + 24) % 24); }
     tones = t;
     for (int i = 0; i < 3; i++) { breathShown[i] = e[i]; noteShown[i] = note[i]; }
 }

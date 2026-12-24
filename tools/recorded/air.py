@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/tmp/td')
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from pit import *
 ED=[60,125,250,500,1000,2000,4000,8000,16000]
 def split(x):

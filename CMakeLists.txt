@@ -67,7 +67,7 @@ juce_add_plugin(Wuestenwind
     BLUETOOTH_PERMISSION_TEXT "WUESTENWIND uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
 file(GLOB WW_DATA CONFIGURE_DEPENDS res/gui/*.jpg res/gui/*.png res/gui/*.ttf)
-list(APPEND WW_DATA res/swtdr34mz-tag.png res/tones.raw)      # the recorded tones: tools/recorded/bake.py
+list(APPEND WW_DATA res/swtdr34mz-tag.png)
 juce_add_binary_data(WWData SOURCES ${WW_DATA})
 set(WW_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp)
 set(WW_INCLUDES src common dsp)

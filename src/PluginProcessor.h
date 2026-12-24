@@ -5,7 +5,6 @@
 #include <atomic>
 #include "ney.h"
 #include "maqam.h"
-#include "Tones.h"
 #include "SwtdMidiLearn.h"
 
 namespace wwp {
@@ -78,7 +77,7 @@ private:
     void play(int note, float vel, int ch); void stop(int note);
     void silence(); void choose(); void controls(); void render(float *, float *, int);
     void tellScale();
-    juce::SharedResourcePointer<Tones> tones48; ww::alive::Players solo, group; maqam::Tone tone[128] {}; std::atomic<uint32_t> tones { 0 };
+    ww::alive::Players solo, group; maqam::Tone tone[128] {}; std::atomic<uint32_t> tones { 0 };
     struct Down { int note = 0; float vel = 0; int ch = 1; };
     Down held[32]; int nheld = 0; bool pedal = false, waits[128] {}, isDown[128] {}; int soloNote = -1, instNow = 0; bool polyNow = false;
     float cc2 = 1, cc11 = 1, wheel = 0, press1 = 0, vol = 1, exprNow = 1, ease = 1; int untilControls = 0;
