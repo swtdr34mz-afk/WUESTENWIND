@@ -30,7 +30,7 @@ def prep(f):
     per=SR/(440*2**((k-69)/12)); nn=np.arange(len(y)); H=0*y; W=0       # tone and air apart: what repeats from wave to wave is the reed, the rest is air
     for j in range(-5,6): w=np.cos(np.pi*j/12)**2; H+=w*cub(y,np.clip(nn+j*per,1,len(y)-4)); W+=w
     H/=W; g=H.std(); air=y-H; e=gau(np.convolve(air*air,np.ones(240)/240,'same'),60)**.5; base=median_filter(e[::240],41); base=np.interp(np.arange(len(e)),np.arange(len(base))*240,base); y=H+air*np.minimum(1,(1.12*base/np.maximum(e,1e-9)))**1.5;  col=colour(y/g); return dict(k=k,x=np.stack([H/g,(y-H)/g],1),dev=dev,name=os.path.basename(f)[:2],col=col)
-DARK=0; AIRDB=float(os.environ.get('AIRDB','0'))
+DARK=0; ROUGH=float(os.environ.get('ROUGH','.036')); AIRDB=float(os.environ.get('AIRDB','0'))
 S=[prep(f) for f in sorted(glob.glob(R+'*.wav'))]
 S=[s for s in S if len(s['x'])>.7*SR and s['name'] not in ('70S2',)]
 fit=np.array([np.polyfit([s['k'] for s in S],[s['col'][j] for s in S],1) for j in range(len(OCT))])
@@ -42,6 +42,15 @@ def abands(x): S_=np.abs(np.fft.rfft(x*np.hanning(len(x))))**2; f=np.fft.rfftfre
 goal=np.median([abands(s['x'][:,1]) for s in S],0)+np.array([-3,-1,0,0,0,-1.5,-4,-6])   # one and the same warm air for all of them
 for s in S:
     e=np.clip(goal-abands(s['x'][:,1]),-14,10); f=np.linspace(0,SR/2,1025); H=10**(np.interp(np.log2(np.maximum(f,20)),np.log2(AOC),e)/20); h_=np.roll(np.fft.irfft(H,2048),1024)*np.hanning(2048); s['x'][:,1]=fftconvolve(s['x'][:,1],h_,'same')
+FR=np.array([45,90,180,350,700,1400,2800,5600,11200,20000.]); CARPET=np.array([-60,-46,-39,-35.5,-34,-31,-31.5,-39,-54,-80.])+float(os.environ.get('CARPET','0'))
+def rub(n,tone,r):
+    """breath pressed flat along raw cane: dense noise without any pitch of its own, squeezed until it is a carpet, rubbing in the rhythm of the wave"""
+    def shaped(db,m=1024):
+        f=np.linspace(0,SR/2,m//2+1); per=db-10*np.log10(FR*.707/(SR/2)); H=10**(np.interp(np.log2(np.maximum(f,20)),np.log2(FR),per)/20); return np.roll(np.fft.irfft(H,m),m//2)*np.hanning(m)
+    w=fftconvolve(r.normal(size=n),shaped(CARPET),'same'); e=np.sqrt(gau(w*w,.004*SR)); w=w*(e.mean()/np.maximum(e,1e-9))**.75
+    low=fftconvolve(tone,firwin(401,900,fs=SR),'same'); low/=np.maximum(np.sqrt(gau(low*low,.02*SR))*1.414,1e-6); gate=1+.45*np.clip(low,-1,1)      # the jet swings in and out of the edge: more air on one side of the wave
+    pores=fftconvolve(r.normal(size=n),firwin(401,[180,1500],pass_zero=False,fs=SR),'same'); pores/=pores.std(); body=fftconvolve(tone,firwin(401,[250,2200],pass_zero=False,fs=SR),'same')
+    return w*gate+ROUGH*pores*body
 def play(P,seed=1,vib=1.,tail=4.):
     """P: phrases = lists of (seconds, key, strength, how, graces); pauses are (seconds,). how: s = slides in with the lips, t = tongue, u = from below, v = wide vibrato"""
     r=np.random.default_rng(seed); T=sum(sum(n[0] for n in p) if isinstance(p,list) else p[0] for p in P)*1.12+tail+1; out=np.zeros(int(T*SR)); at=.35; used=[]; log=[]
@@ -114,15 +123,15 @@ def play(P,seed=1,vib=1.,tail=4.):
         # his own trembling comes back as a small bend of the finished breath
         shift=np.cumsum(2**(gau(dev,.004*SR)*.6/12)-1); shift-=np.linspace(0,shift[-1],n); mix=cub(mix,np.clip(np.arange(n)+shift,1,n-4))
         # the reed opens with the breath: overtones grow faster than the tone itself
-        D=np.interp(t,tc,dB); Ot=np.interp(t,tc,O+.10*w1); Fm=np.interp(t,tc,F); a=np.clip(D+4,-30,3); tone=mix[:,0]; air=mix[:,1]; last=0*tone; y=0*tone
-        for fc,go,sl in ((500,0,0),(1300,3,.30),(2600,5,.50),(30000,6,.60)):
-            cur_=fftconvolve(tone,firwin(301,fc,fs=SR),'same') if fc<20000 else tone; y+=(cur_-last)*10**((D+sl*a+go*Ot+(0 if go==0 else Fm))/20); last=cur_
+        D=np.interp(t,tc,dB); Ot=np.interp(t,tc,O+.10*w1); Fm=np.interp(t,tc,F); a=np.clip(D+4,-30,3); tone=mix[:,0]; air=rub(n,tone,r); last=0*tone; y=0*tone
+        for fc,go,sl,st_ in ((480,0,0,0),(850,1.5,.20,3),(1300,2,.30,1),(2600,3,.50,-8),(3900,3,.70,-11),(30000,2,.80,-24)):
+            cur_=fftconvolve(tone,firwin(301,fc,fs=SR),'same') if fc<20000 else tone; y+=(cur_-last)*10**((D+sl*a+go*Ot+st_+(0 if go==0 else Fm))/20); last=cur_
         # the air has a life of its own: it is there before the tone, stays after it and never stands still
-        w3=np.interp(tc,np.arange(0,L+1,.09),r.normal(size=len(np.arange(0,L+1,.09)))); w3=gau(w3,.05*SR/h); early=np.maximum(dB,-30+6*w3*.2-46*np.clip((tc-L)/rel,0,1)-30*(1-smo(tc/.05))); A=(.55*early+.45*dB+1.1*w3+1.5*O)*1+.45*F+AIRDB
+        w3=np.interp(tc,np.arange(0,L+1,.09),r.normal(size=len(np.arange(0,L+1,.09)))); w3=gau(w3,.05*SR/h); early=np.maximum(dB,-30+6*w3*.2-46*np.clip((tc-L)/rel,0,1)-55*(1-smo(tc/.26))); A=(.55*early+.45*dB+1.1*w3+1.5*O)*1+.45*F+AIRDB
         y+=air*10**(np.interp(t,tc,A)/20)
         y[-480:]*=np.linspace(1,0,480); p0=int(at*SR); out[p0:p0+n]+=y; at+=L
     return out[:int((at+tail)*SR)],np.array(log)
-def finish(y,name,mix=.40,size=.72,stage=.2,db=-3):
+def finish(y,name,mix=.20,size=.50,stage=.14,db=-3):
     from scipy.signal import butter,sosfilt
     y=sosfilt(butter(2,90,'high',fs=SR,output='sos'),y); y=y/np.abs(y).max()*.4; l=y.astype(np.float32).copy(); r=l.copy(); q=C.CDLL('/tmp/td/room.so').room; F=C.POINTER(C.c_float); q(l.ctypes.data_as(F),r.ctypes.data_as(F),len(l),C.c_float(mix),C.c_float(size),C.c_float(stage)); o=np.stack([l,r],1); o*=10**(db/20)/np.abs(o).max()
     from scipy.io import wavfile; wavfile.write(name+'.wav',SR,(o*32767).astype('i2')); subprocess.run(['ffmpeg','-y','-v','quiet','-i',name+'.wav','-b:a','256k',name+'.mp3']); return o
