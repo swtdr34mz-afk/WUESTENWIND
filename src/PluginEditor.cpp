@@ -22,6 +22,12 @@ void exact(juce::Graphics &g, const juce::Image &im, juce::Point<float> at, floa
     if (std::abs((float)im.getWidth() - size * s) < 1.0f) g.drawImageTransformed(im, juce::AffineTransform::scale(1.0f / s).translated(at));
     else g.drawImageTransformed(im, juce::AffineTransform::scale(size / (float)im.getWidth()).translated(at));
 }
+const auto SMOOTH =
+#if JUCE_LINUX
+    juce::Graphics::lowResamplingQuality;      /* (no graphics card at work there: every pixel is counted) */
+#else
+    juce::Graphics::mediumResamplingQuality;
+#endif
 /* what the picture's dark edges leave of the light at a place (tools/design/heat_assets.py) */
 float edge(float x, float y) { const float a = x / 1500 - .5f, b = y / 960 - .5f, v = 1 - .75f * hot::sm(.36f, .95f, std::sqrt(a * a * 1.15f + b * b * 1.1f) * 1.35f); return hot::tone(.5f * v) / hot::tone(.5f); }
 float stoneX(int i, float r = RSTONE) { return DX + r * std::sin((float)i * juce::MathConstants<float>::twoPi / 24); }
@@ -238,12 +244,14 @@ void Air::tick(float dt, float breath, bool looked)
     clock += dt; due += dt; if (breath > .02f) calm = 8; else if (looked) calm = juce::jmax(calm, 6.0f); else calm = juce::jmax(0.0f, calm - dt); if (any) greet = juce::jmax(0.0f, greet - dt); if (any && born < 1) born = juce::jmin(1.0f, born + dt * 3);
     const float want = breath > .02f ? .28f + .50f * juce::jmin(1.0f, breath) + .08f * (float)std::sin(clock * 2.1) + .06f * (float)std::sin(clock * 5.3) : greet > 0 ? .55f : calm > 0 ? .10f + .05f * (float)std::sin(clock * 1.3) : 0.0f;
     if (still) { if (state == NOTYET) { load(); w.makeSand(); state = FREE; } to = want; work(); due = 0; take(); return; }
+    if (!isShowing() && !unseen) return;
     if (state == NOTYET && !isThreadRunning()) { startThread(juce::Thread::Priority::low); return; }
     if (state == DONE) { take(); state = FREE; getParentComponent()->repaint(); }
-    if (state == FREE && due > .038f && (want > 0 || awake() || grainsShown > 0)) { to = want; if (calm <= 0 && w.gust < .008f) w.gust = 0; state = ASKED; notify(); due = 0; }
+    if (state == FREE && due > juce::jlimit(.038f, .4f, pace) && (want > 0 || awake() || grainsShown > 0)) { to = want; if (calm <= 0 && w.gust < .008f) w.gust = 0; state = ASKED; notify(); due = 0; }
 }
-void Air::drawSand(juce::Graphics &g) { if (!sand.isValid()) return; g.setOpacity(born); g.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality); g.drawImage(sand, juce::Rectangle<float>(0, hot::Wind::TOP, hot::Wind::FW, hot::Wind::BOT - hot::Wind::TOP)); }
-void Air::paint(juce::Graphics &g) { if (!veil.isValid() || grainsShown + (w.gust > .004f) == 0) return; g.setOpacity(1); g.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality); g.drawImage(veil, getLocalBounds().toFloat()); }
+void Air::drawSand(juce::Graphics &g) { if (!sand.isValid()) return; g.setOpacity(born); g.setImageResamplingQuality(SMOOTH); g.drawImage(sand, juce::Rectangle<float>(0, hot::Wind::TOP, hot::Wind::FW, hot::Wind::BOT - hot::Wind::TOP)); }
+void Air::paint(juce::Graphics &g) { if (!veil.isValid() || grainsShown + (w.gust > .004f) == 0) return; g.setOpacity(1); g.setImageResamplingQuality(SMOOTH); g.drawImage(veil, getLocalBounds().toFloat());
+    if (g.getClipBounds().getHeight() > hot::Wind::FH / 2) pace += (.0025f * (float)(juce::Time::getMillisecondCounterHiRes() - began) - pace) * .2f; }      /* never more than four tenths of the window's time: a slow computer gets fewer pictures */
 
 Panel::Panel(WuestenwindProcessor &p) : proc(p), window(*this)
 {
@@ -288,6 +296,7 @@ void Panel::hotText(juce::Graphics &g, const juce::String &t, juce::Rectangle<fl
 }
 void Panel::paint(juce::Graphics &g)
 {
+    air.began = juce::Time::getMillisecondCounterHiRes();
     if (back.isValid()) exact(g, back, {}, W, 1); else g.fillAll(Colour(0xff2a1408));
     g.setOpacity(1); air.drawSand(g);
     for (int i = 0; i < 3; i++) { auto &l = window.lamp[Desert::COALS + i]; l.draw(g, l.shown); }

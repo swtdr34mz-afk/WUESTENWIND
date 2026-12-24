@@ -77,12 +77,12 @@ public:
     void drawSand(juce::Graphics &);
     bool awake() const { return calm > 0 || w.gust > .008f; }
     int flying() const { return grainsShown; }
-    bool still = false;                     /* (tests: no thread, every tick is one picture) */
-    double cost = 0, costSand = 0; int frames = 0;
+    bool still = false, unseen = false;     /* (tests: no thread, every tick is one picture; or the thread also without a window) */
+    double cost = 0, costSand = 0, began = 0; int frames = 0;
 private:
     void run() override; void load(); void work(); void take();
     enum { NOTYET, FREE, ASKED, DONE }; std::atomic<int> state { NOTYET };
-    hot::Wind w; juce::Image sandSoft, veilSoft, sand, veil; float to = 0, due = 0, calm = 9, greet = 1.6f, born = 0; double clock = 0; int turn = 0, grainsShown = 0; bool newSand = false, any = false;
+    hot::Wind w; juce::Image sandSoft, veilSoft, sand, veil; float to = 0, due = 0, calm = 9, greet = 1.6f, born = 0, pace = 0; double clock = 0; int turn = 0, grainsShown = 0; bool newSand = false, any = false;
 };
 class Help : public swtd::HelpButton { public: using swtd::HelpButton::HelpButton; void paint(juce::Graphics &) override; };
 class Cup : public swtd::KofiButton { public: void paint(juce::Graphics &) override; };
