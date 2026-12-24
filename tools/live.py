@@ -3,7 +3,7 @@ import ctypes as C, numpy as np, sys, os
 from scipy.io import wavfile
 H=os.path.dirname(os.path.abspath(__file__)); E=C.CDLL('/tmp/ney.so'); F=C.c_float; V=C.c_void_p; PF=C.POINTER(F); I=C.c_int
 E.mk.restype=V; E.mk.argtypes=[F]; E.st.argtypes=[V,I,F]; E.on.argtypes=[V,I,F,F]; E.off.argtypes=[V,I]; E.rn.argtypes=[V,PF,PF,I]; E.steps.argtypes=[V,PF,I]
-P=dict(inst=0,air=1,vib=2,vibhz=3,wood=4,slide=5,warm=6,life=7,wheel=8,room=9,size=10,vol=11,mono=12,expr=13,bend=14,raw=15,reed=16,only=17)
+P=dict(inst=0,air=1,vib=2,vibhz=3,wood=4,slide=5,warm=6,life=7,wheel=8,room=9,size=10,vol=11,mono=12,expr=13,bend=14,raw=15,reed=16)
 def engine(sr=48000,**k):
     e=E.mk(sr)
     for a,x in k.items(): E.st(e,P[a],x)
