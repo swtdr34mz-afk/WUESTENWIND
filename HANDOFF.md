@@ -21,6 +21,12 @@
 - `src/PluginProcessor.cpp`: `play` maps the key through maqam.h once, when it goes down (`tone[]`), `stop` lets the same tone go; `tellScale` = the neighbours a finger may brush. SCALE, WHITE KEYS, MAQAM, ROOT, VOLUME, MPE are not part of a sound.
 - Test: `cmake -B build-tools -DWW_TOOLS=ON -DWW_FORMATS=VST3`, target `ww_test [picture dir]`.
 
+## New panel (draft, 24.12.2026, waits for the owner's word; the plugin still shows the old one)
+- Asked for: not "2005", something huge; sand that moves in the wind; close up, more wood, more detail, heat, a desert you can see is dry. A wide dune landscape was rejected.
+- Draft: a giant dry reed with the knobs in its finger holes (embers show the value), three neys on cracked clay, a slice of olive wood as the disc of the scales, a weathered board on top. The breath is the wind.
+- `tools/design/heat.py OUT 100 SPP pos|sand|glow|look` (Blender passes, one after the other, about 15 minutes; 4 GB each), `heat_wind.cpp` (everything that moves, no JUCE, meant for the plugin), `heat_film.py OUT FILM.mp4 13` (needs `g++ -O3 -march=native -ffast-math -std=c++17 -shared -fPIC heat_wind.cpp -o /tmp/gui/heat.so`).
+- Before it goes in: a frame takes far too long for live use (full size, one thread). Half size for the moving layers, only while something moves, measured under Windows.
+
 ## Panel
 - `tools/design/desert.py` (dark|glow|ids), `front.py` (panel|knob), `assets.py RENDERDIR ../../res/gui` (also writes `src/Keys.h`), `icon.py`. `pip install bpy scipy`, about 60 minutes on two cores.
 - `Desert` in src/PluginEditor.cpp: light of the holes (`glow.jpg` per hole by column), embers, sand, stones of the disc. Click the glass: scale; a stone or name: root.
