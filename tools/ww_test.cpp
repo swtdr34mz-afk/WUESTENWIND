@@ -17,6 +17,7 @@ int main(int argc, char **argv)
     auto cents = [&](int note) { const double f = 440 * std::pow(2, (note - 69) / 12.0), T = sr / f; const int n = 16384; const float *x = rec.data() + rec.size() - (size_t)n - (size_t)(T * 12) - 8; const int k = juce::jmax(1, (int)(400 / T)); double best = -1, at = 0; std::vector<double> c; const int lo = (int)(k * T * .97), hi = (int)(k * T * 1.03) + 2; for (int l = lo; l <= hi && l < 2800; l++) { double s = 0, a = 0, b = 0; for (int i = 0; i < n - 2800; i++) { s += x[i] * x[i + l]; a += x[i] * x[i]; b += x[i + l] * x[i + l]; } c.push_back(s / std::sqrt(a * b + 1e-12)); } for (size_t i = 1; i + 1 < c.size(); i++) if (c[i] > best) { best = c[i]; at = lo + (double)i + .5 * (c[i - 1] - c[i + 1]) / (c[i - 1] - 2 * c[i] + c[i + 1]); } return 1200 * std::log2(k * T / at); };
     auto set = [&](int q, float v) { p.param(q)->setValueNotifyingHost(p.param(q)->convertTo0to1(v)); };
     set(wwp::SCALE, 0);      /* the tests below play plain keys */
+    if (argc < 3) {      /* ("ww_test DIR panel": only the panel) */
     const int KEY[] = { 74, 67, 57 };
     for (double rate : { 44100.0, 48000.0, 96000.0 }) { sr = rate; p.setPlayConfigDetails(0, 2, rate, 256); p.setCurrentProgram(0); p.prepareToPlay(rate, 256);
         for (int i = 0; i < wwp::NINSTR; i++) { set(wwp::INST, (float)i); set(wwp::VIB, 0); set(wwp::LIFE, 0); set(wwp::ROOM, 0); run(1.2, {}); const float k = run(1.6, one({ on(KEY[i], .75f) })); const double c = cents(KEY[i]); run(6, one({ off(KEY[i]) })); const float q = run(.2, {}); ok(k > .04f && k < .95f && std::abs(c) < 9 && q < 1e-5f, juce::String(wwp::instName(i)) + " " + juce::String(rate, 0) + "  peak " + juce::String(k, 2) + "  " + juce::String(c, 1) + " cents  after " + juce::String(q, 6)); } }
@@ -56,13 +57,26 @@ int main(int argc, char **argv)
     { run(.1, {}); run(.5, one({ on(62, .7f), on(66, .7f), on(71, .7f) })); set(wwp::MAQAM, 5); set(wwp::ROOT, 7); set(wwp::WHITE, 1); run(.3, {}); set(wwp::SCALE, 0); run(.3, {}); run(9, one({ off(62), off(66), off(71) })); const float q = run(.2, {}); ok(p.sounding() == 0 && q < 1e-5f, juce::String("the scale changes under held keys, nothing hangs ") + juce::String(q, 6)); set(wwp::SCALE, 1); set(wwp::WHITE, 0); set(wwp::MAQAM, 1); set(wwp::ROOT, 2); }
     { run(.1, {}); run(.8, one({ on(62, .7f) })); run(1.5, one({ on(64, .7f) })); const double a = tuned(63.5); run(1.5, one({ off(64) })); const double b = tuned(62); ok(std::abs(a) < 10 && std::abs(b) < 10, "a bound quarter tone and back: " + juce::String(a, 1) + " / " + juce::String(b, 1)); run(2, one({ off(62) })); }
     { p.setCurrentProgram(2); juce::MemoryBlock b; p.getStateInformation(b); p.setCurrentProgram(0); set(wwp::SCALE, 0); set(wwp::MAQAM, 0); set(wwp::ROOT, 0); p.setStateInformation(b.getData(), (int)b.getSize()); ok(p.program == 2 && juce::roundToInt(p.value(wwp::INST)) == ww::alive::LOW_NEY && p.value(wwp::SCALE) > .5f && juce::roundToInt(p.value(wwp::MAQAM)) == 1 && juce::roundToInt(p.value(wwp::ROOT)) == 2, "the state comes back, with the scale"); p.setCurrentProgram(0); }
+    }
     /* the panel, at rest and while it is played */
     const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(argc > 1 ? argv[1] : "shots"); dir.createDirectory();
-    std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor()); auto *e = dynamic_cast<WuestenwindEditor *>(ed.get());
-    auto shot = [&](const juce::String &n, int w) { e->setSize(w, w * 960 / 1500); e->sharp(); for (int i = 0; i < 40; i++) e->panel.tick(.016f); const auto im = e->createComponentSnapshot(e->getLocalBounds()); juce::File f(dir.getChildFile(n + ".png")); f.deleteFile(); juce::FileOutputStream o(f); juce::PNGImageFormat().writeImageToStream(im, o); };
-    p.setCurrentProgram(0); set(wwp::SCALE, 1); set(wwp::MAQAM, 0); set(wwp::ROOT, 2); shot("fresh", 1500); set(wwp::SCALE, 0); shot("rest", 1500); set(wwp::SCALE, 1); set(wwp::MAQAM, 0); p.setCurrentProgram(1); run(.2, {}); run(1.2, one({ on(66, .95f) })); shot("play", 1500); shot("play-large", 3000); shot("small", 900);
-    ok(e->panel.window.flying() > 0 && e->panel.window.glow(0, 5) > .3f && e->panel.window.stone(12) > .9f, "the holes glow, the sand flies, the stone of F# shines");
-    run(3, one({ off(66) })); for (int i = 0; i < 300; i++) e->panel.tick(.016f); ok(e->panel.window.flying() == 0 && e->panel.window.glow(0, 5) == 0, "and it comes to rest");
-    set(wwp::INST, 2); run(.2, {}); run(1.2, one({ on(55, .95f) })); shot("bass", 1500); ed.reset();
+    std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor()); auto *e = dynamic_cast<WuestenwindEditor *>(ed.get()); auto &pn = e->panel; pn.air.still = true;
+    auto now = [] { return juce::Time::getMillisecondCounterHiRes(); };
+    auto shot = [&](const juce::String &n, int w, int ticks) { e->setSize(w, w * 960 / 1500); e->sharp(); for (int i = 0; i < ticks; i++) pn.tick(.033f); const auto im = e->createComponentSnapshot(e->getLocalBounds()); juce::File f(dir.getChildFile(n + ".png")); f.deleteFile(); juce::FileOutputStream o(f); juce::PNGImageFormat().writeImageToStream(im, o); };
+    p.setCurrentProgram(0); set(wwp::MPE, 1); set(wwp::SCALE, 1); set(wwp::MAQAM, 0); set(wwp::ROOT, 2); shot("fresh", 1500, 60);
+    for (int i = 0; i < 600; i++) pn.tick(.033f); ok(!pn.air.awake() && pn.air.flying() == 0, "nobody plays: the air stands still, nothing is worked out");
+    set(wwp::SCALE, 0); set(wwp::MPE, 0); shot("rest", 1500, 30); set(wwp::MPE, 1); set(wwp::SCALE, 1);
+    run(.2, {}); run(1.2, one({ on(66, .95f) })); pn.air.cost = pn.air.costSand = 0; pn.air.frames = 0; shot("play", 1500, 90);
+    std::cout << "     one picture of the wind: " << juce::String(pn.air.cost / pn.air.frames, 1) << " ms, the sand (every second one) " << juce::String(pn.air.costSand / pn.air.frames * 2, 1) << " ms\n";
+    ok(pn.air.flying() > 100 && pn.window.glow(0, 5) > .3f && pn.window.stone(12) > .9f, "the holes glow, the sand flies, the stone of F# shines");
+    { juce::Image im(juce::Image::RGB, 1500, 960, true, juce::SoftwareImageType()); const double a = now(); for (int i = 0; i < 10; i++) { juce::Graphics g(im); e->paintEntireComponent(g, false); } std::cout << "     drawing it all (no graphics card): " << juce::String((now() - a) / 10, 1) << " ms\n"; }
+    shot("play-large", 3000, 3); shot("small", 900, 3); shot("play2", 1500, 60);
+    run(3, one({ off(66) })); for (int i = 0; i < 500; i++) pn.tick(.033f); ok(pn.air.flying() == 0 && !pn.air.awake() && pn.window.glow(0, 5) < .3f, "and it comes to rest");
+    set(wwp::INST, 2); set(wwp::MAQAM, 3); run(.2, {}); run(1.2, one({ on(55, .95f) })); shot("bass", 1500, 60);
+    { int hits = 0; for (auto *c : pn.controls) { const auto m = c->getBounds().getCentre(); hits += pn.getComponentAt(m) == c && pn.getComponentAt(m.translated(47, 0)) == c && pn.getComponentAt(m.translated(0, -46)) == c && pn.getComponentAt(m.translated(60, 0)) != c; } for (auto *c : pn.coals) hits += pn.getComponentAt(c->getBounds().getCentre()) == c;
+      ok(hits == 14 && pn.window.who({ 500, 120 }) == 0 && pn.window.who({ 500, 290 }) == 1 && pn.window.who({ 500, 500 }) == 2 && pn.window.who({ 500, 380 }) == -1 && pn.getComponentAt(500, 290) == &pn.window && pn.getComponentAt(1262, 322) == &pn.window && pn.getComponentAt(1300, 34) == &pn && pn.getComponentAt(322, 34) == &pn.help && pn.getComponentAt(358, 34) == &pn.kofi, "every part is under the mouse where it is seen, through the wind"); }
+    run(3, one({ off(55) })); ed.reset();
+    /* with its thread: opened and closed at any moment, it never hangs */
+    { double worst = 0; for (int i = 0; i < 8; i++) { std::unique_ptr<juce::AudioProcessorEditor> x(p.createEditor()); auto *w = dynamic_cast<WuestenwindEditor *>(x.get()); for (int k = 0; k < i * 12; k++) { w->panel.tick(.033f); juce::Thread::sleep(8); } const double a = now(); x.reset(); worst = juce::jmax(worst, now() - a); } ok(worst < 400, "closing the window takes at most " + juce::String(worst, 0) + " ms"); }
     std::cout << (bad ? "FAILED " : "all fine ") << bad << "\n"; return bad ? 1 : 0;
 }

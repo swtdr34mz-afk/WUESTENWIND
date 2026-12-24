@@ -13,7 +13,7 @@ def U(px,py,z=0.):      # the place in the world, at height z, that the camera s
 rng=np.random.default_rng(4)
 SUN=Vector((-.86,.50,.40)).normalized()      # low, from the upper left: every fibre throws a shadow
 # ---------------------------------------------------------------- the ground: clay that burst in the heat, plates with curled edges
-x0,x1,y0,y1=-8.6,8.6,-2.6,6.2; NX,NY=(2600,1330) if pct>60 and what!='pos' else (1500,768); gx=np.linspace(x0,x1,NX); gy=np.linspace(y0,y1,NY); GX,GY=np.meshgrid(gx,gy); step=gx[1]-gx[0]
+x0,x1,y0,y1=-8.6,8.6,-2.6,6.2; NX,NY=(2600,1330) if pct>60 and what not in('pos','ids') else (1500,768); gx=np.linspace(x0,x1,NX); gy=np.linspace(y0,y1,NY); GX,GY=np.meshgrid(gx,gy); step=gx[1]-gx[0]
 def noise(sc,seed,oct=4,ax=1):
     r=np.random.default_rng(seed); o=0; a=1
     for k in range(oct): n=nd.zoom(r.normal(size=(max(4,int((y1-y0)*sc*2**k*ax)+4),int((x1-x0)*sc*2**k)+4)),1,order=0); yy=(GY-y0)*sc*2**k*ax+1; xx=(GX-x0)*sc*2**k+1; o=o+a*nd.map_coordinates(n,[yy,xx],order=2 if k<3 else 1); a*=.5
@@ -100,15 +100,17 @@ for i,(xa,ya,xb,yb,r) in enumerate(NEYS):
 NK=11; KX=lambda i:122+i*125.6; KY=784; RB=1.62; HR=.50; ZT=1.20; yb=U(0,KY,ZT)[1]; big=dry('big',HON,0,.80,1.35,.60,.42,.62,40.)
 o=reed(18.4,RB,[9.2+U(KX(4)+62.8,KY,ZT)[0],1.35,17.6],[9.2+U(KX(i),KY,ZT)[0] for i in range(NK)],HR,big,77,420,.022,0,False); o.location=(-9.2,yb,-.42); o.name='big'
 knobw=dry('knobw',UMB,1,2.4,.9,.50,.22,.55,71.); bone=mat('bone',(.80,.62,.40),.45,0,.15,60,rvar=.1,emit=(1,.55,.22),es=.25)
+def shade(o):
+    for q in [o]+list(o.children_recursive): q.visible_camera=False
 def knob(par,v):
     k=.365; bm=lathe([(k*.98,-.55),(k*1.0,-.02),(k*1.0,.05),(k*.965,.095),(k*.90,.115),(k*.80,.105),(k*.5,.092),(.002,.088)],knobw,140); o=link(bm,'kn',None); a=bm.attributes.new('char','FLOAT','POINT'); co=np.zeros(len(bm.vertices)*3); bm.vertices.foreach_get('co',co); co=co.reshape(-1,3); a.data.foreach_set('value',(np.clip((np.hypot(co[:,0],co[:,1])/k-.80)/.2,0,1)*.85).astype('f4')); o.parent=par
     q=box(0,k*.60,.100,.040,k*.52,.022,bone,.008); q.parent=o; o.rotation_euler[2]=math.radians(135-270*v); return o
 VAL=[.83,.28,.5,.6,.7,.5,.4,.5,.06,.28,.71]
-for i in range(NK): e=bpy.data.objects.new('e',None); s.collection.objects.link(e); e.location=(*U(KX(i),KY,ZT),ZT-.075); (knob(e,VAL[i]) if what!='glow' else None)
+for i in range(NK): e=bpy.data.objects.new('e',None); s.collection.objects.link(e); e.location=(*U(KX(i),KY,ZT),ZT-.075); (shade(knob(e,VAL[i])) if what!='glow' else None)
 # ---------------------------------------------------------------- a slice of a dead olive tree: rings, rays, splits, bark
 def slice_():
     R=DISC[2]; n=900; m=170; bm=[]; r=np.random.default_rng(12); A=np.linspace(0,2*np.pi,n,endpoint=False); edge=R*(1+.018*np.sin(3*A+1)+.012*np.sin(5*A+2)+.007*np.sin(11*A)+.004*np.sin(23*A+1)); rad=np.linspace(.40,1,m); aa,rr=np.meshgrid(A,rad); E=np.interp(aa,A,edge,period=2*np.pi); q=rr*E; z=np.zeros_like(q)+.30
-    sp=[(.62,.055,.50),(2.15,.028,.70),(3.62,.075,.44),(4.45,.022,.75),(5.45,.040,.60),(1.35,.014,.80),(2.95,.016,.82),(5.0,.012,.85)]; ck=np.zeros_like(q)
+    sp=[(.72,.050,.50),(2.24,.028,.70),(3.86,.070,.46),(4.45,.022,.75),(5.50,.036,.62),(1.35,.014,.80),(2.95,.016,.82),(5.0,.012,.85)]; ck=np.zeros_like(q)
     for a0,w,r0 in sp: da=np.abs((aa-a0-.03*np.sin(rr*9+a0*5)+np.pi)%(2*np.pi)-np.pi)*q; ck=np.maximum(ck,1-st(.4,1.,da/(w*np.clip((rr-r0)/(1-r0),0.001,1)**.8*1.3+1e-4)))
     z-=.26*ck; band=st(.92,1.02,q)*(1-st(1.36,1.46,q)); z+=(1-.92*band)*.006*np.sin(q*58+3*np.sin(aa*2)+2.2*np.sin(aa*3+1)); z-=.10*st(.965,1.,rr)
     v=np.stack([q*np.cos(aa),q*np.sin(aa),z],-1); low=v[-1].copy(); low[:,2]=-.5; low[:,:2]*=1.02; inn=v[0].copy(); inn[:,2]=-.1; V=np.concatenate([inn[None],v,low[None]]); M_=V.shape[0]; i=(np.arange(M_-1)[:,None]*n+np.arange(n)).ravel(); j=(np.arange(M_-1)[:,None]*n+(np.arange(n)+1)%n).ravel(); f=np.stack([i,i+n,j+n,j],1)
@@ -144,10 +146,14 @@ def sun(e,c=(1,.52,.20)): l=bpy.data.lights.new('s','SUN'); l.energy=e; l.angle=
 def exr(p): r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_depth='32' if 'pos' in p else '16'; go(p,spp)
 if what=='look':
     cm=bpy.data.materials.new('clay'); cm.use_nodes=True; nt=cm.node_tree; b=nt.nodes['Principled BSDF']; at=N_(nt,'Attribute'); at.attribute_name='col'; nt.links.new(at.outputs['Color'],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.95; b.inputs['Specular IOR Level'].default_value=.15; nz=N_(nt,'TexNoise'); nz.inputs['Scale'].default_value=55; nz.inputs['Detail'].default_value=5; bp=N_(nt,'Bump'); bp.inputs['Strength'].default_value=.5; bp.inputs['Distance'].default_value=.02; tc=N_(nt,'TexCoord'); nt.links.new(tc.outputs['Object'],nz.inputs['Vector']); nt.links.new(nz.outputs[0],bp.inputs['Height']); nt.links.new(bp.outputs[0],b.inputs['Normal'])
-    ground(Zc,cm,CLAY); sun(11.5,(1,.60,.29)); world((.20,.115,.10),.62); area((6,6,7),(0,0,0),8,5,60,(1,.42,.18)); exr(out+'/look.exr')
+    ground(Zc,cm,CLAY); sun(11.5,(1,.60,.29)); world((.20,.115,.10),.62); area((6,6,7),(0,0,0),8,5,60,(1,.42,.18)); exr(out+'/look%s.exr'%(sys.argv[9] if len(sys.argv)>9 else ''))
 elif what=='sand':      # the light on the sand alone (white, linear), objects throw their shadows
     w=mat('w',(.8,.8,.8),1,rvar=0); g=ground(Zs,w); black=mat('bl',(0,0,0),1,rvar=0)
     s.cycles.max_bounces=0; sun(1,(1,1,1)); world((0,0,0),0); exr(out+'/sun.exr'); [bpy.data.objects.remove(q) for q in list(s.objects) if q.type=='LIGHT']; s.cycles.max_bounces=2; world((1,1,1),1); exr(out+'/sky.exr')
+elif what=='ids':      # who is where: 0 ground, 1..3 the neys, 4 everything else
+    for q in s.objects: q.pass_index=4
+    for i in range(3): bpy.data.objects['ney%d'%i].pass_index=i+1
+    g=ground(Zc,mat('w',(.8,.8,.8),1,rvar=0)); g.pass_index=0; m=bpy.data.materials.new('id'); m.use_nodes=True; nt=m.node_tree; nt.nodes.clear(); oi=N_(nt,'ObjectInfo'); em=N_(nt,'Emission'); o=N_(nt,'OutputMaterial'); nt.links.new(oi.outputs['Object Index'],em.inputs[0]); nt.links.new(em.outputs[0],o.inputs[0]); s.view_layers[0].material_override=m; s.cycles.use_denoising=False; spp=1; s.cycles.pixel_filter_type='BOX'; s.cycles.filter_width=.01; world((0,0,0),0); exr(out+'/ids.exr')
 elif what=='glow': ground(Zc,mat('w',(.5,.3,.18),1,rvar=0)); world((0,0,0),0); s.cycles.max_bounces=2; exr(out+'/glow.exr')
 elif what=='pos':
     w=mat('w',(.8,.8,.8),1,rvar=0); g=ground(Zs,w); m=bpy.data.materials.new('pos'); m.use_nodes=True; nt=m.node_tree; nt.nodes.clear(); ge=N_(nt,'NewGeometry'); em=N_(nt,'Emission'); o=N_(nt,'OutputMaterial'); nt.links.new(em.outputs[0],o.inputs[0]); s.view_layers[0].material_override=m; s.cycles.use_denoising=False; spp=1; s.cycles.pixel_filter_type='BOX'; s.cycles.filter_width=.01; world((0,0,0),0)

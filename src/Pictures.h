@@ -36,6 +36,7 @@ inline void scale(const uint8_t *s, int sw, int sh, int stride, uint8_t *d, int 
         for (int j = 0; j < ay.n[(size_t)y]; j++) { const float *r = &t[(size_t)((ay.from[(size_t)y] + j) * dw * ch)]; for (int x = 0; x < dw * ch; x++) row[(size_t)x] += w[j] * r[x]; }
         uint8_t *o = d + (size_t)(y * dw * ch); for (int x = 0; x < dw * ch; x++) o[x] = (uint8_t)juce::jlimit(0.0f, 255.0f, row[(size_t)x]); }
 }
+inline juce::Image blank(int w, int h, bool clear = true) { return juce::Image(juce::Image::ARGB, w, h, clear, juce::SoftwareImageType()); }
 inline Rgb unpack(const juce::Image &im)
 {
     Rgb r; r.w = im.getWidth(); r.h = im.getHeight(); r.p.resize((size_t)(r.w * r.h * 3)); const juce::Image::BitmapData b(im, juce::Image::BitmapData::readOnly);
@@ -49,6 +50,9 @@ inline juce::Image image(const Rgb &a)
     for (int y = 0; y < a.h; y++) { const uint8_t *s = &a.p[(size_t)(y * a.w * 3)]; for (int x = 0; x < a.w; x++, s += 3) ((juce::PixelRGB *)b.getPixelPointer(x, y))->setARGB(255, s[0], s[1], s[2]); }
     return im;
 }
+/* The picture as the system's own kind of image. Under Windows a software image is copied to the graphics card again every
+ * time it is drawn; this one stays there. Only for pictures whose pixels are finished. */
+inline juce::Image finished(const juce::Image &im) { const auto n = juce::NativeImageType().convert(im); return n.getPixelData() == im.getPixelData() ? im.createCopy() : n; }
 /* jobs side by side; all are done when it returns */
 template <class F> void each(int n, F f)
 {

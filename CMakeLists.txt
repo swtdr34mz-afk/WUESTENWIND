@@ -67,7 +67,6 @@ juce_add_plugin(Wuestenwind
     BLUETOOTH_PERMISSION_TEXT "WUESTENWIND uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
 file(GLOB WW_DATA CONFIGURE_DEPENDS res/gui/*.jpg res/gui/*.png res/gui/*.ttf)
-list(APPEND WW_DATA res/swtdr34mz-tag.png)
 juce_add_binary_data(WWData SOURCES ${WW_DATA})
 set(WW_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp)
 set(WW_INCLUDES src common dsp)
@@ -103,7 +102,7 @@ if(WW_TOOLS)
         JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XSHM=0 JUCE_USE_XRENDER=0 JUCE_USE_XCURSOR=0
         JUCE_MODAL_LOOPS_PERMITTED=1)
     juce_add_binary_data(WWToolData SOURCES ${WW_DATA})
-    foreach(t ww_test)
+    foreach(t ww_test paint_bench)
         juce_add_console_app(${t} PRODUCT_NAME "${t}")
         target_sources(${t} PRIVATE tools/${t}.cpp ${WW_SOURCES})
         target_include_directories(${t} PRIVATE ${WW_INCLUDES})

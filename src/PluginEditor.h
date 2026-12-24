@@ -1,19 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 swtdr34mz (WUESTENWIND) */
-/* The desert: three neys on wind-rippled sand whose open holes glow with the breath, sand that flies with it, and the disc
- * of the scales whose stones show the tones. All parts are rendered 3D models (tools/design), this code only lights and moves them. */
+/* The desert, close up and at noon: three neys of cane on cracked clay, a slice of dry wood with the tones of the scale, eleven knobs of wood in burnt holes.
+ * Everything is one rendered picture (tools/design/heat.py); embers show what sounds and what is set, and the player's breath is the wind that drives the sand (HotWind.h). */
 #pragma once
 #include "PluginProcessor.h"
 #include "Pictures.h"
+#include "HotWind.h"
 #include "SwtdKofi.h"
 #include "SwtdHelp.h"
 
 namespace ww_ui {
 class Panel;
-class Control : public juce::Component      /* a knob */
+class Control : public juce::Component      /* a knob, and the embers in the gap around it */
 {
 public:
-    Control(Panel &p, int param);
+    Control(Panel &p, int index, int param);
     void paint(juce::Graphics &) override;
     bool hitTest(int, int) override;
     void mouseDown(const juce::MouseEvent &) override;
@@ -23,54 +24,68 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     void mouseEnter(const juce::MouseEvent &) override;
     void mouseExit(const juce::MouseEvent &) override;
-    const int param; float drawn = -1;
+    static constexpr int SIDE = 124; const int param; float drawn = -1;
 private:
-    void wear(int size);
-    Panel &panel; float start = 0; bool open = false; const float shade; juce::Image made; int madeFor = 0;
+    void make(float value);
+    Panel &panel; const int index; float start = 0, shade; bool open = false; juce::Image body, ember; int madeFor = 0;
 };
-class Pearl : public juce::Component        /* a button of mother of pearl, lit from within */
+class Coal : public juce::Component         /* a switch: a hole burnt into the board, with a glowing coal in it when it is on */
 {
 public:
-    Pearl(Panel &p, int param, int value, juce::Point<int> at, juce::Rectangle<int> area);
+    Coal(Panel &p, int param, juce::Rectangle<int> area);
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
-    bool on() const; void tick(float dt);
-    const int param, value;
+    void mouseEnter(const juce::MouseEvent &) override { repaint(); }
+    void mouseExit(const juce::MouseEvent &) override { repaint(); }
+    bool on() const;
+    const int param;
 private:
-    Panel &panel; const juce::Point<int> centre; float glow = -1, shown = -1;
+    Panel &panel;
 };
-class Desert : public juce::Component       /* the window: the neys, the light in their holes, the sand, the disc */
+class Desert : public juce::Component       /* the neys and the disc: what is clicked, what glows */
 {
 public:
-    explicit Desert(Panel &p) : panel(p) { setOpaque(true); }
+    explicit Desert(Panel &p) : panel(p) {}
     void paint(juce::Graphics &) override;
+    bool hitTest(int x, int y) override { return who({ x, y }) >= 0 || onDisc({ x, y }) != NOWHERE; }
     void mouseMove(const juce::MouseEvent &) override;
     void mouseExit(const juce::MouseEvent &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     void step(float dt);
-    void fit(int w, int h);
+    void fit(const pics::Rgb &still, const pics::Rgb &lit, const pics::Rgb &clay);      /* cuts out every light, at the screen's pixels */
+    void load();
     int who(juce::Point<int>) const;        /* the ney there, -1: none */
     enum Place { NOWHERE, GLASS, RING }; static Place onDisc(juce::Point<int>, int *root = nullptr);
-    float glow(int ney, int hole) const { return row[ney].key[hole]; }
-    float stone(int i) const { return gem[i]; }
-    int flying() const { return (int)grains.size(); }
+    float glow(int ney, int hole) const { return lamp[ney * 6 + hole].v; }
+    float stone(int i) const { return lamp[18 + i].v; }
     static void holes(int ney, int key, bool open[6]);
+    enum { STONES = 18, COALS = 42, LAMPS = 45 };
+    struct Lamp { juce::Image ember, fire; juce::Rectangle<float> box; float v = 0, shown = 0; void draw(juce::Graphics &, float level) const; } lamp[LAMPS];
 private:
-    struct Row { float light = -1, dlight = -1, key[6] {}, dkey[6] {}; int x0 = 0, y0 = 0, x1 = 0, y1 = 0; juce::Rectangle<int> shine; };
-    struct Grain { float x, y, vx, vy, t, life, size, wob; };
-    void draw(juce::Rectangle<int>);
-    void blow(float dt, int ney, float breath);
     void menu();
     void set(int param, int v);
-    Panel &panel; Row row[3]; pics::Rgb dark, shine, mask; juce::Image out; std::vector<Grain> grains; float gem[24] {}, dgem[24] {}, due = 0; int hover = -1, seenDisc = -1; bool first = true; juce::Random rnd { 7 };
+    void light(int i, float to, float dt, float up, float down);
+    Panel &panel; pics::Rgb mask; juce::Image shadow[3]; float dim[3] { -1, -1, -1 }, dimShown[3] { -1, -1, -1 }; juce::Rectangle<int> at[3]; int hover = -1, seenDisc = -1; double px = 1;
 };
-class Help : public swtd::HelpButton
+class Air : public juce::Component, private juce::Thread      /* the wind: worked out beside the window's own thread, shown when a picture is ready */
 {
 public:
-    using swtd::HelpButton::HelpButton;
+    Air(); ~Air() override;
     void paint(juce::Graphics &) override;
+    void tick(float dt, float breath, bool looked);
+    void drawSand(juce::Graphics &);
+    bool awake() const { return calm > 0 || w.gust > .008f; }
+    int flying() const { return grainsShown; }
+    bool still = false;                     /* (tests: no thread, every tick is one picture) */
+    double cost = 0, costSand = 0; int frames = 0;
+private:
+    void run() override; void load(); void work(); void take();
+    enum { NOTYET, FREE, ASKED, DONE }; std::atomic<int> state { NOTYET };
+    hot::Wind w; juce::Image sandSoft, veilSoft, sand, veil; float to = 0, due = 0, calm = 9, greet = 1.6f, born = 0; double clock = 0; int turn = 0, grainsShown = 0; bool newSand = false, any = false;
 };
+class Help : public swtd::HelpButton { public: using swtd::HelpButton::HelpButton; void paint(juce::Graphics &) override; };
+class Cup : public swtd::KofiButton { public: void paint(juce::Graphics &) override; };
 class Panel : public juce::Component, private juce::Timer
 {
 public:
@@ -86,15 +101,18 @@ public:
     void show(int p); void say(const juce::String &t, double ms = 1300);
     void choose(int inst);
     void tick(float dt);
+    juce::Font font(float h, float kern = 0) const { return juce::Font(juce::FontOptions(face)).withHeight(h).withExtraKerningFactor(kern); }
+    void hotText(juce::Graphics &, const juce::String &, juce::Rectangle<float>, float height, float kern, float level) const;      /* writing that glows */
     WuestenwindProcessor &proc;
-    juce::OwnedArray<Control> controls; juce::OwnedArray<Pearl> pearls;
-    Desert window;
-    swtd::KofiButton kofi; Help help { "wuestenwind" };
-    juce::Image back, tag; std::vector<juce::Image> knob; double px = 0; int knobSize = 0; juce::Typeface::Ptr face;
+    juce::OwnedArray<Control> controls; juce::OwnedArray<Coal> coals;
+    Desert window; Air air;
+    Cup kofi; Help help { "wuestenwind" };
+    juce::Image back; pics::Rgb knobLight, knobAlpha, grain, pointer, pointerAlpha; double px = 0; int knobSize = 0; float flicker = 1; juce::Typeface::Ptr face;
 private:
     void timerCallback() override;
     void menu(); void done(bool keep);
-    juce::TextEditor entry; int shown = -1; juce::String seen, note; double noteEnd = 0, last = 0;
+    struct Glow { juce::String key; juce::Image im; uint32_t used = 0; }; mutable Glow glows[14]; mutable uint32_t glowClock = 0;
+    juce::TextEditor entry; int shown = -1; juce::String seen, note; double noteEnd = 0, last = 0; juce::Point<int> mouse; float lookedFor = 0; double clock = 0;
 };
 }
 class WuestenwindEditor : public juce::AudioProcessorEditor, private juce::Timer
@@ -102,7 +120,7 @@ class WuestenwindEditor : public juce::AudioProcessorEditor, private juce::Timer
 public:
     explicit WuestenwindEditor(WuestenwindProcessor &);
     ~WuestenwindEditor() override;
-    void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0b0a0a)); }
+    void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff160a04)); }
     void resized() override;
     void sharp() { stopTimer(); timerCallback(); }
     ww_ui::Panel panel;
