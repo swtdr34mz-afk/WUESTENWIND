@@ -38,7 +38,7 @@ void WuestenwindProcessor::prepareToPlay(double sr, int block)
 {
     solo = al::Players();
     solo.prepare((float)sr); solo.s.mono = true;
-    solo.s.volume = .25f;
+    solo.s.volume = .19f;
     nheld = 0; soloNote = -1; pedal = false; for (auto &t : tone) t = { false, 0, 0, -1 }; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false);
     cc2 = cc11 = 1; wheel = press1 = 0; ease = 1; untilControls = 0; vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
     instNow = juce::roundToInt(value(INST));

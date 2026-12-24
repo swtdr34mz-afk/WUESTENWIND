@@ -18,6 +18,7 @@ static const char *const NAME[NA] = {"NEY", "LOW NEY", "BASS NEY"};
 static const int BOTTOM[NA] = {57, 52, 45};      /* all holes closed */
 static const float SHIFT[NA] = {0, 5, 12};      /* a longer tube is the same tube, lower */
 constexpr int K = 48, CB = 64;
+constexpr float WA = 2.1f, WB = 2.4f, WC = 6.5f, JM = 8.f;      /* how far the overtones (slow, middle, fast, dB) and the pitch (cents) wander */
 struct Seat { float centre = 0, perOctave = .45f, key = 57, most = .65f; float at(float k) const { return clampf(centre + clampf((k - key) / 12 * perOctave, -most, most), -.85f, .85f); } };
 struct Sheet { float lv[K], ph[K], air[6]; };
 inline float dB(float x) { return std::exp(x * .11512925f); }
@@ -40,7 +41,10 @@ inline void sheet(int in, float key, float dyn, float reed, Sheet &o) {
 struct Band { float g = 0, k = 1, z1 = 0, z2 = 0; void set(float hz, float sr) { g = std::tan(PI * std::min(hz, sr * .4f) / sr); k = 1.0f; } float run(float x) { float hp = (x - (g + k) * z1 - z2) / (1 + g * (g + k)), bp = g * hp + z1; z1 = g * hp + bp; float lp = g * bp + z2; z2 = g * bp + lp; return bp; } };
 struct Solo {
     bool on = false, gate = false; int in = 0, key = 60; float vel = .7f, f = 262, fFrom = 262, glide = 1, glideT = .02f, t = 0, tRel = 0, tNote = 0, env = 0, pan = 0; uint32_t age = 0;
-    double ph = 0; float a[K]{}, da[K]{}, c0[K]{}, s0[K]{}, w1[K]{}, w2[K]{}, slope[K]{}, pk[K]{}, lag[K]{}; Sheet from, to; float x = 1, xT = .02f;
+    double ph = 0; float a[K]{}, da[K]{}, c0[K]{}, s0[K]{}, w1[K]{}, w2[K]{}, slope[K]{}, lag[K]{};
+    /* what makes it one certain tone and no other (measured inside held tones of real neys, tools/recorded/inner.py): overtones do not move together, the breath
+     * trembles in each of them up to 45 times a second, the same key never has the same colour twice, the overtones speak before the ground tone */
+    float w3[K]{}, y2[K]{}, y3[K]{}, z3[K]{}, tint[K]{}, vg[K]{}, jf = 0, jm = 0, jy = 0, jz = 0, speak = 0, first = 0, half = 0, halfTo = 0, growl = 0, growlTo = 0; bool odd = false; Sheet from, to; float x = 1, xT = .02f;
     float vph = 0, vRate = 1, vDep = 1, slow = 0, slowTo = 0, mid = 0, jit = 0, jit2 = 0, ag[6]{}, inc = 0, press = 0, dip = 0, chiff = 0, thump = 0, thz = 0, thv = 0, curDyn = .7f; float pulse = .1f, aw[6]{}, af[6]{}, gust = 0, gustTo = 0, pre = 0, tongue = 0, lungs = 1, leapUp = 0, inh = 0, inhT = -1, hand = -1, veil = 0, leapN = 0; bool sliding = false; int att = 0, ch = 1; int tick = 0; Band bd[6]; Delay tube;
     /* SAG, the breath that has to build up first, every note its own: how late, how long, which curve, how far below; owe: a key let go before it spoke still gets its length. cut: CLEAN UP, dB */
     float tune0 = 0; /* the scale's offset this note began with */ float heavy = 0, wait = 0, held = 0, owe = 0, rise = 0, curve = 0, under = 0, cut = -1; bool leave = false;
@@ -69,20 +73,26 @@ inline float slidePath(float x, float leap) {
     x = clampf(x, 0, 1); float y = std::pow(x, 1.25f); y = y * y * (3 - 2 * y); const float n = std::max(1.f, std::fabs(leap));
     return y - (n > 1.5f ? .55f : .15f) * std::sin(TAU * y * n) / (TAU * n); }
 struct Players {
-    static constexpr int N = 10; Solo v[N]; Knobs s; Hall hall[3]; Reverb rev; float sr = 48000, expr = 1; uint32_t clock = 0; float press[17]{}, bend[17]{}, pushKey = 0, bendAll = 0; bool mpe = true; int still = 0; bool clean = false; int lowest = 999; Rng dice; Biquad body[2][3]; float woodNow = -1, wheel = 0, hz1[2]{}, hz2[2]{}; bool raw = false;
+    static constexpr int N = 10; Solo v[N]; Knobs s; Hall hall[3]; Reverb rev; float sr = 48000, expr = 1; uint32_t clock = 0; float rest = 9; float press[17]{}, bend[17]{}, pushKey = 0, bendAll = 0; bool mpe = true; int still = 0; bool clean = false; int lowest = 999; Rng dice; Biquad body[2][3]; float woodNow = -1, wheel = 0, hz1[2]{}, hz2[2]{}; bool raw = false;
     /* the tones a finger may brush: those of the scale (semitones from C), or without a scale those that were just played */
     float steps[8]{}, recent[8]{}; int nSteps = 0, nRecent = 0; float turn = 0;
     Guard guard;
     /* no two notes of a chord get the same place in time: steps of the golden section, a little shaken */
     float next() { turn += .618034f + .08f * dice.bi(); turn -= std::floor(turn); return turn; } float roll() { return .5f + .5f * dice.bi(); }
+    static float halfHole(float off) { return smooth((std::fabs(off) - .22f) / .18f); }      /* a quarter tone is a hole covered by half: duller, airier, less steady */
     static float full(const Solo &p) { return p.heavy > 0 ? 1 - .42f * p.heavy * (1 - smooth(p.t / (2.2f * p.rise + .02f))) : 1.f; }
     void prepare(float x) { sr = x; for (int i = 0; i < N; ++i) { v[i].r.s = 0x1f3du * (uint32_t)(i * 31 + 7); v[i].tube.init((int)(x / 14)); static const float hz[6] = {250, 500, 1000, 2000, 4000, 7600}; for (int b = 0; b < 6; ++b) v[i].bd[b].set(hz[b], x); } for (auto &h : hall) h.init(x); rev.init(x); guard.prepare(x, .7f); }
     void colour(Solo &p, bool bound) {
         if (bound) { float m = smooth(p.x); for (int k = 0; k < K; ++k) p.from.lv[k] = p.from.lv[k] + (p.to.lv[k] - p.from.lv[k]) * m; for (int b = 0; b < 6; ++b) p.from.air[b] += (p.to.air[b] - p.from.air[b]) * m; }
-        sheet(p.in, (float)p.key + p.tune0, p.curDyn, s.reed, p.to);
-        Rng q; q.s = 7919u * (uint32_t)(p.key * 8 + p.in + 1); for (int i = 0; i < 6; ++i) q.bi();
-        for (int k = 0; k < K; ++k) { p.pk[k] = q.bi() * std::min(2.2f, .35f * k); if (!bound) { { float h = height(p.in, (float)p.key + p.tune0), lowS = std::min(5.2f, 1 + 1.35f * k), hiS = std::min(3.f, 1.6f + .3f * k); p.slope[k] = k == 0 ? 1 : (true ? lowS + (hiS - lowS) * clampf(h * 2.6f, 0, 1) : std::min(3.2f, 1.1f + .28f * k)) + p.r.bi() * .9f; } p.lag[k] = p.r.bi() * .09f; } }
-    }
+        const float own = std::min(1.f, 1.7f * s.life), h = height(p.in, (float)p.key + p.tune0); Rng q; q.s = 7919u * (uint32_t)(p.key * 8 + p.in + 1); for (int i = 0; i < 6; ++i) q.bi();
+        for (int k = 0; k < K; ++k) {
+            p.tint[k] = q.bi() * std::min(2.2f, .35f * k) + own * (k ? std::min(6.f, 4.6f + .3f * k) : .8f) * (p.r.bi() + .6f * p.r.bi());      /* the hole's colour, and this one time's */
+            p.vg[k] = k ? 3.f * p.r.bi() + .5f : 1.3f; if (!bound) { const float lowS = std::min(5.2f, 1 + 1.35f * k), hiS = std::min(3.f, 1.6f + .3f * k); p.slope[k] = k == 0 ? 1 : .55f * (lowS + (hiS - lowS) * clampf(h * 2.6f, 0, 1)) + p.r.bi() * .9f; } p.lag[k] = k ? p.r.bi() * .22f : 0; }
+        paint(p, p.to); }
+    void paint(const Solo &p, Sheet &o) const { sheet(p.in, (float)p.key + p.tune0, p.curDyn, s.reed, o); for (int k = 0; k < K; ++k) o.lv[k] += p.tint[k] - 1.5f * p.halfTo * (k > 1);
+        /* another colour is not another loudness, heard through the cane's own voice */
+        float a = 1e-9f; const float hz = mtof((float)p.key + p.tune0), q = std::exp2(-SHIFT[p.in] / 30); auto hill = [&](float f, float c, float g) { const float x = std::log2(f / (c * q)) / .42f; return g * s.wood * std::exp(-x * x); };
+        for (int k = 0; k < K; ++k) { const float f = hz * (float)(k + 1); a += dB(2 * (o.lv[k] + hill(f, 430, 4) + hill(f, 1180, 13) + hill(f, 2450, 10))); } a = 10 * std::log10(a) - 6.f * s.wood; for (int k = 0; k < K; ++k) o.lv[k] -= .85f * a; }
     /* how hard it is blown right now: the key's velocity, the breath (expr), and pressure on the key on top */
     float blow(int ch, float vel) const { float v = clampf(vel * expr, 0, 1), q = std::max(pushKey, mpe && ch > 1 ? press[ch] : 0.f); return v + (1.02f - v) * q * .85f > 1 ? 1.f : v + (1.02f - v) * q * .85f; }
     float bent(int ch) const { return bendAll + (mpe && ch > 1 ? bend[ch] : 0.f); }
@@ -94,8 +104,9 @@ struct Players {
         return up ? std::min(best, 3.f) : -std::min(best, 3.f); }
     /* a held note tries to break out: over or under the pitch, a finger brushes the next tone, the breath sags, the octave */
     void event(Solo &p) {
-        const float W = wild(), at = (float)p.key + p.tune0, q[5] = {.38f, .24f, .08f + .26f * W, .16f, .04f + .24f * W}; p.eKind = p.eLast = p.pick(q, 5, p.eLast); p.crackTo = 0;
+        const float W = wild(), at = (float)p.key + p.tune0, q[6] = {.38f, .24f, .08f + .26f * W, .16f, .04f + .24f * W, .05f + .22f * W}; p.eKind = p.eLast = p.pick(q, 6, p.eLast); p.crackTo = p.growlTo = 0;
         switch (p.eKind) { case 0: case 1: p.eT = p.un(.07f, .19f); p.eA = p.un(.24f, .56f) * (1 + 1.5f * W) * (p.eKind ? -1.f : 1.f); p.eP = p.un(.7f, 1.35f); break; case 2: p.eT = p.un(.045f, .075f); p.eA = near(at, p.u() < .75f); break; case 3: p.eT = p.un(.24f, .50f); p.eA = -p.un(.18f, .36f) * (1 + .6f * W); break;
+            case 5: p.eT = p.un(.18f, .50f); p.eA = p.un(-.10f, .12f); p.growlTo = p.un(.07f, .13f + .09f * std::min(1.f, W)) * much() * (.5f + .5f * p.curDyn); break;      /* the throat joins in */
             default: p.eT = p.un(.06f, .15f); p.eA = p.un(-.25f, .35f); p.crackTo = p.un(.35f, .5f + .5f * std::min(1.f, W)) * much(); }
         p.eWait = p.eT + p.un(.35f, 1.9f) * (1 - .7f * std::min(1.f, W)) + .15f; }
     /* where the held note is right now, semitones and dB beside its place. At a change nothing of this is left: that belongs to the fingers */
@@ -105,6 +116,7 @@ struct Players {
             switch (p.eKind) { case 0: case 1: { const float y = std::sin(PI * std::pow(clampf(z / p.eT, 0, 1), p.eP)); to = p.eA * y * y; db = 1.4f * y; break; }
                 case 2: to = p.eA * smooth(z / .014f) * (1 - smooth((z - p.eT) / .016f)); db = -2.2f * smooth(z / .010f) * (1 - smooth((z - p.eT - .02f) / .03f)); break;
                 case 3: to = p.eA * h * h; db = -2.5f * h; break;
+                case 5: to = p.eA * h; if (z > p.eT) p.growlTo = 0; break;
                 default: to = p.eA * h; cr = p.crackTo * smooth(z / .010f) * (1 - smooth((z - p.eT) / .025f)); }
             if (z >= p.eWait) { p.eAt = p.tNote; p.eKind = -1; } }
         p.crack += (cr - p.crack) * (1 - std::exp(-dt / .004f)); p.soulDb += (db - p.soulDb) * (1 - std::exp(-dt / .006f));
@@ -119,14 +131,14 @@ struct Players {
         float most = 9; if (s.mono) for (auto &p : v) if (p.on && p.wait > 0) { most = p.wait; p.on = false; }      /* not spoken yet: it simply begins on the new key */
         if (s.mono) for (auto &p : v) if (p.on && p.in == in && (p.gate || p.tRel < .03f) && p.inhT < 0) {
             p.leave = false;
-            float now = p.fFrom * std::pow(p.f / p.fFrom, way(p)) * std::exp2(p.soul / 12); p.tune0 = off; p.quiet(); p.blowIn(p.u() < .6f ? p.un(0, 2) : p.un(2, 5)); p.leanAt = p.un(.8f, 1.7f);  int leap = std::abs(key - p.key);
+            float now = p.fFrom * std::pow(p.f / p.fFrom, way(p)) * std::exp2(p.soul / 12); p.tune0 = off; p.halfTo = halfHole(off); p.growlTo = 0; p.quiet(); p.blowIn(p.u() < .6f ? p.un(0, 2) : p.un(2, 5)); p.leanAt = p.un(.8f, 1.7f);  int leap = std::abs(key - p.key);
             const float held = p.tNote; p.gate = true; p.ch = ch; p.key = key; p.vel += (vel - p.vel) * .8f; p.curDyn = blow(ch, p.vel); colour(p, true); p.fFrom = now; p.f = hz; p.glide = 0; p.x = 0; p.tNote = 0;
             float low = clampf(std::pow(262.f / hz, .4f), .7f, 2.4f); p.glideT = (.010f + .0011f * leap) * low * (.6f + .8f * s.legato); p.xT = (.030f + .0025f * leap) * low * (.6f + .8f * s.legato); p.dip = std::min(1.f, .35f + .06f * leap) * (.75f + .35f * p.r.bi()); p.thump = .5f; p.leapUp = clampf((float)(hz > now ? leap : -leap) / 7.f, -1.6f, 1.6f); p.gustTo = p.r.bi(); p.leapN = 12 * std::log2(hz / now); p.sliding = s.slide > .01f; p.hand = -1;
             if (p.sliding) { float T = (.05f + .55f * s.slide * s.slide + .22f * s.slide) * (.75f + .045f * std::min(12, leap)) * (1.25f - .4f * p.vel) * (1 + .12f * p.r.bi()); if (false) T = std::min(.095f, T * .22f);   /* a reed cannot slide far: only the lip pulls */ p.glideT = T; p.xT = T; if (held < .34f) { T = std::min(T, .02f + held * .55f); p.glideT = p.xT = T; }   /* nobody slides in a fast run */ p.dip *= .3f; p.thump = .15f; p.leapUp *= .4f; }
             return; }
         Solo *p = nullptr; for (auto &q : v) if (!q.on) { p = &q; break; }
         if (!p) { p = &v[0]; for (auto &q : v) if ((q.gate ? 1e9f : 0) + (float)q.age < (p->gate ? 1e9f : 0) + (float)p->age) p = &q; }
-        p->on = p->gate = true; p->ch = ch; p->hand = -1; p->sliding = false; p->veil = 0; p->in = in; p->key = key; p->tune0 = off; p->quiet(); for (auto &q : p->push) q.t = 99; p->blowIn(p->un(6, 10)); p->leanAt = p->un(.9f, 1.8f); p->breath = p->vin = 0; p->soul = 0; p->fall = 0; p->vel = vel; p->curDyn = blow(ch, vel); p->f = p->fFrom = hz; p->glide = p->x = 1; p->t = p->tRel = p->tNote = 0; p->env = 0; p->age = clock; p->ph = 0; p->tick = 0; p->dip = 0; p->chiff = .75f + .35f * p->r.bi(); p->leapUp = 0; p->lungs = 1; p->inhT = -1; p->inh = 0; { float u = p->r.bi() * .5f + .5f; p->att = p->vel > .78f ? 0 : u < .45f ? 1 : u < .8f ? 0 : 2; } /* t, d, h: three ways to start a note */ p->pre = (p->att == 2 ? .055f : p->att == 1 ? .030f : .018f) * std::sqrt(clampf(262.f / hz, .5f, 4.f)) * (false ? .4f : 1); p->heavy = s.sag; p->wait = p->held = p->owe = p->rise = p->curve = p->under = 0; p->cut = -1; p->leave = false;
+        p->on = p->gate = true; p->ch = ch; p->hand = -1; p->sliding = false; p->veil = 0; p->in = in; p->key = key; p->tune0 = off; p->halfTo = halfHole(off); p->half = p->halfTo; p->growl = p->growlTo = 0; { const float fresh = smooth((rest - .06f) / .30f); p->speak = fresh; p->first = fresh * std::min(1.f, 1.7f * s.life) * (2.8f + 2.8f * p->r.bi()); }      /* only after a rest, inside a line a note is there at once */ p->quiet(); for (auto &q : p->push) q.t = 99; p->blowIn(p->un(6, 10)); p->leanAt = p->un(.9f, 1.8f); p->breath = p->vin = 0; p->soul = 0; p->fall = 0; p->vel = vel; p->curDyn = blow(ch, vel); p->f = p->fFrom = hz; p->glide = p->x = 1; p->t = p->tRel = p->tNote = 0; p->env = 0; p->age = clock; p->ph = 0; p->tick = 0; p->dip = 0; p->chiff = .75f + .35f * p->r.bi(); p->leapUp = 0; p->lungs = 1; p->inhT = -1; p->inh = 0; { float u = p->r.bi() * .5f + .5f; p->att = p->vel > .78f ? 0 : u < .45f ? 1 : u < .8f ? 0 : 2; } /* t, d, h: three ways to start a note */ p->pre = (p->att == 2 ? .055f : p->att == 1 ? .030f : .018f) * std::sqrt(clampf(262.f / hz, .5f, 4.f)) * (false ? .4f : 1); p->heavy = s.sag; p->wait = p->held = p->owe = p->rise = p->curve = p->under = 0; p->cut = -1; p->leave = false;
         if (s.sag > 0) { const float h = s.sag, weak = 1.25f - .5f * vel, lip = false ? .65f : 1.f; p->wait = std::min(most, h * (.003f + .050f * next()) * weak); p->rise = h * (.03f + .13f * roll()) * weak * lip; p->curve = h * 1.3f * roll(); p->under = h * (4 + 14 * roll()) * lip * (roll() < .15f ? -.5f : 1.f); p->pre *= 1 + 1.4f * h * roll(); p->chiff *= 1 + h * (.9f * roll() - .6f); p->curDyn *= full(*p); }
         p->thump = .6f; p->vph = .25f * p->r.bi() + .5f; p->pan = s.mono ? 0 : s.seat.at((float)key);
         std::fill(p->a, p->a + K, 0.f); std::fill(p->da, p->da + K, 0.f); std::fill(p->ag, p->ag + 6, 0.f); p->tube.clear(); p->tl = p->press = 0;
@@ -148,28 +160,29 @@ struct Players {
         float rise = (reed ? .034f : .055f) * low * (1.7f - 1.1f * p.vel) + .6f * p.rise; if (p.curve > 0) p.curve *= std::exp(-dt / (2.5f * p.rise + .02f));
         if (p.gate && !speaks) p.env *= .9f; else if (p.gate) p.env += (1 - p.env) * (1 - std::exp(-dt / rise)); else p.env -= p.env * (1 - std::exp(-dt / ((p.fall != 0 ? .075f : .045f) * std::sqrt(low))));
         if (p.r.bi() > 1 - 2 * dt * 1.8f) p.slowTo = p.r.bi(); p.slow += (p.slowTo - p.slow) * (1 - std::exp(-dt / .3f));
-        p.mid += p.r.bi() * .22f - p.mid * dt * 24; p.jit += p.r.bi() * .20f - p.jit * dt * 30; p.jit2 += p.r.bi() * .05f - p.jit2 * dt * 2;
+        p.mid += p.r.bi() * .22f - p.mid * dt * 24; p.jit += p.r.bi() * .20f - p.jit * dt * 30; p.jit2 += p.r.bi() * .05f - p.jit2 * dt * 2; p.jm += p.r.bi() * .42f - p.jm * dt * 60; p.jf += p.r.bi() * .70f - p.jf * dt * 160; p.jy += .30f * (p.jm + 1.6f * p.jf - p.jy); p.jz += .30f * (p.jy - p.jz);
+        p.speak *= std::exp(-dt / (p.gate ? .16f : .008f)); p.first *= std::exp(-dt / (.045f * std::sqrt(low))); p.half += (p.halfTo - p.half) * (1 - std::exp(-dt / .02f)); p.growl += ((p.gate ? p.growlTo : 0.f) - p.growl) * (1 - std::exp(-dt / .025f));
         /* vibrato: from the belly, comes in late, every wave its own depth and length */
         p.vph += dt * s.vibHz * p.vRate; if (p.vph >= 1) { p.vph -= 1; p.vRate = 1 + .09f * p.r.bi() * life; p.vDep = 1 + .30f * p.r.bi() * life; }
         p.vin += (smooth((p.tNote - .22f) / .7f) * smooth((p.t - .25f) / .8f) - p.vin) * (1 - std::exp(-dt / .025f)); float vin = p.vin, sv = s.vib * vin * p.vDep, vb = std::sin(TAU * p.vph) + .18f * std::sin(2 * TAU * p.vph + .7f);
         /* the colour glides from note to note */
         if (false) {} else { float push = p.sliding ? .8f + .45f * p.curDyn + .25f * p.gust * life * .5f : 1; if (p.sliding && p.hand >= 0) push *= .65f + .9f * p.hand; p.x = std::min(1.f, p.x + dt / p.xT * push); p.glide = std::min(1.f, p.glide + dt / p.glideT * push); }
         { float vt = p.sliding && p.glide < 1 ? std::sin(PI * clampf(p.glide, 0, 1)) : 0; vt = std::sqrt(vt) * clampf(.45f + .08f * std::fabs(p.leapN), 0, 1); p.veil += (vt - p.veil) * (1 - std::exp(-dt / .03f)); if (p.sliding && p.glide >= .999f && p.hand < 0 && p.veil < .01f) p.sliding = false; } p.dip *= std::exp(-dt / (.024f * low));
-        float want = blow(p.ch, p.vel) * full(p); if (mpe && p.ch > 1 && p.sliding) p.hand = press[p.ch]; if (std::fabs(want - p.curDyn) > .015f || std::fabs(s.reed - p.reedAt) > .01f) { p.reedAt = s.reed; p.curDyn += clampf(want - p.curDyn, -.04f, .04f); Sheet o; sheet(p.in, (float)p.key + p.tune0, p.curDyn, s.reed, o); std::memcpy(p.to.lv, o.lv, sizeof o.lv); std::memcpy(p.to.air, o.air, sizeof o.air); }
+        float want = blow(p.ch, p.vel) * full(p); if (mpe && p.ch > 1 && p.sliding) p.hand = press[p.ch]; if (std::fabs(want - p.curDyn) > .015f || std::fabs(s.reed - p.reedAt) > .01f) { p.reedAt = s.reed; p.curDyn += clampf(want - p.curDyn, -.04f, .04f); Sheet o; paint(p, o); std::memcpy(p.to.lv, o.lv, sizeof o.lv); std::memcpy(p.to.air, o.air, sizeof o.air); }
         /* loudness of this moment in dB around the note */
-        float body = .12f * p.breath + (reed ? 1.35f : 1.7f) * sv * vb + life * (.55f * p.slow + .10f * p.mid) + p.soulDb - 5.f * p.dip * (p.x < 1 ? 1 : .4f) - 1.2f * (1 - std::exp(-p.t / .5f)) * .5f;
-        float base = -20 + 19 * p.curDyn, m = smooth(p.x), e = p.env; float nyq = std::min(15000.f, sr * .42f);
+        float body = .12f * p.breath + life * (.55f * p.slow + .10f * p.mid) + p.soulDb - 5.f * p.dip * (p.x < 1 ? 1 : .4f) - 1.2f * (1 - std::exp(-p.t / .5f)) * .5f;
+        const float alive = life * (1 + .15f * p.half), fast = 1 + .035f * clampf(p.breath, -6, 8); float base = -20 + 19 * p.curDyn, m = smooth(p.x), e = p.env; float nyq = std::min(15000.f, sr * .42f);
         const float hzNow = p.fFrom * std::pow(p.f / p.fFrom, way(p));
         for (int k = 0; k < K; ++k) {
-            p.w1[k] += p.r.bi() * .19f - p.w1[k] * dt * 9; p.w2[k] += p.r.bi() * .42f - p.w2[k] * dt * 55;     /* two walks of its own */
-            float wide = k == 0 ? .12f : std::min(1.f, .30f + .11f * k), vk = std::sin(TAU * (p.vph + p.lag[k]));
-            float lv = p.from.lv[k] + (p.to.lv[k] - p.from.lv[k]) * m + p.pk[k] + base + body * p.slope[k] + (vk - vb) * .5f * sv * p.slope[k] * (k ? 1 : 0) + life * wide * (2.7f * p.w1[k] + 2.3f * p.w2[k]) - 1.6f * s.warm * std::log2(1.f + k) * .5f - p.veil * (reed ? .55f : 1.f) * ((k == 0 ? 1.f : 2.2f + 3.2f * std::log2((float)k + 1)) + 1.6f * p.w2[k]);
+            p.w1[k] += p.r.bi() * .19f - p.w1[k] * dt * 9; p.w2[k] += p.r.bi() * .42f - p.w2[k] * dt * 55; p.w3[k] += p.r.bi() * .70f - p.w3[k] * dt * 150; p.y2[k] += .16f * (p.w2[k] - p.y2[k]); p.y3[k] += .30f * (p.w3[k] - p.y3[k]); p.z3[k] += .30f * (p.y3[k] - p.z3[k]);      /* three walks of its own; nothing faster than 45 Hz, that would be noise */
+            float wide = k == 0 ? .30f : std::min(1.f, .62f + .07f * k), vk = std::sin(TAU * (p.vph + p.lag[k]));
+            float lv = p.from.lv[k] + (p.to.lv[k] - p.from.lv[k]) * m + base + body * p.slope[k] + sv * vk * p.vg[k] + alive * (k < 7 ? 1.f : std::max(.45f, 1 - .08f * (k - 6))) * (wide * (WA * p.w1[k] + WB * p.y2[k]) + fast * (k ? std::min(1.f, .45f + .10f * k) : .10f) * WC * p.z3[k]) + p.first * (k > 1 && k < 9 ? 1.f : k ? .3f : -1.2f) - 1.6f * s.warm * std::log2(1.f + k) * .5f - p.veil * (reed ? .55f : 1.f) * ((k == 0 ? 1.f : 2.2f + 3.2f * std::log2((float)k + 1)) + 1.6f * p.w2[k]);
             /* the tone builds from the bottom: the more breath, the more overtones have joined */
-            float ek = std::pow(std::max(e, 1e-5f), 1 + p.curve + (reed ? .10f : .16f) * k); if (!reed && k == 1) ek += .5f * std::exp(-std::max(0.f, p.t - p.pre) / (.03f * low)) * p.vel * e;
+            float ek = std::pow(std::max(e, 1e-5f), 1 + p.curve + .16f * k + p.speak * (k ? -.42f - .16f * k + .02f * std::min(k, 8) : .35f)); if (!reed && k == 1) ek += .5f * std::exp(-std::max(0.f, p.t - p.pre) / (.03f * low)) * p.vel * e;
             float g = std::pow(10.f, lv / 20) * ek, hz = hzNow * (k + 1); if (p.cut > .01f && hz < 480) g *= std::pow(10.f, -p.cut * smooth((480 - hz) / 280) / 20); g *= clampf((nyq - hz) / 2500, 0, 1);
             if (p.crack > .002f) g *= k & 1 ? 1 + 1.2f * p.crack : 1 - .8f * p.crack; if (p.crack > .002f && k == 1) g += .55f * p.crack * p.a[0]; p.da[k] = (g - p.a[k]) / CB; }
         /* pitch: in tune, alive */
-        float cents = 100 * p.soul + life * (2.6f * p.jit + 4.5f * p.slow + .8f * clampf(p.jit2, -2, 2)) + (18.f + 20 * std::min(1.f, wheel)) * sv * vb - (reed ? 14 : 22) * std::exp(-std::max(0.f, p.t - p.pre) / (.026f * low)) * (1.2f - .6f * p.vel) - (p.under != 0 ? p.under * std::exp(-std::max(0.f, p.t - p.pre) / (.8f * p.rise + .02f)) : 0.f) - 9 * p.dip * .5f + (p.gate ? 0 : -9 * (1 - e)) + p.veil * life * (5.f * p.jit + 6.f * p.w1[1]);
+        float cents = 100 * p.soul + std::min(alive, 1.2f) * JM * p.jz + life * (2.6f * p.jit + 4.5f * p.slow + .8f * clampf(p.jit2, -2, 2)) + (18.f + 20 * std::min(1.f, wheel)) * sv * vb - (reed ? 14 : 22) * std::exp(-std::max(0.f, p.t - p.pre) / (.026f * low)) * (1.2f - .6f * p.vel) - (p.under != 0 ? p.under * std::exp(-std::max(0.f, p.t - p.pre) / (.8f * p.rise + .02f)) : 0.f) - 9 * p.dip * .5f + (p.gate ? 0 : -9 * (1 - e)) + p.veil * life * (5.f * p.jit + 6.f * p.w1[1]);
         p.inc = hzNow * std::exp2(cents / 1200 + bent(p.ch) / 12) / sr;
         /* THE AIR. It is there before the tone. Low notes: lips wide, slow broad air, much of it misses the edge. High notes:
            a small opening, thin fast air, brighter and less of it. It never stands still: gusts, a slow drift per colour,
@@ -182,7 +195,7 @@ struct Players {
             const float col = (b - 2.f), wide = reed ? 0 : (1 - H) * (1 - H);
             float lv = p.from.air[b] + (p.to.air[b] - p.from.air[b]) * m + base + 18 * (s.air - .5f) + (reed ? (false ? -6 : (b >= 2 && b <= 4 ? -1.5f : -4)) : 0) + (b == 5 ? -3 * s.warm : 0);
             lv += reed ? 0 : 6.5f * wide - 2.f * col * wide + 1.6f * col * clampf(H - .45f, 0, 1) * 2 - 2.5f * clampf(1 - std::fabs(H - .45f) * 3, 0, 1);    /* the register */
-            lv += p.breath * (.75f + .12f * b); lv += 1.5f * std::min(3.f, std::max(-4.f, body)) + life * (1.5f * p.gust * (b > 0) + 1.7f * p.aw[b] + 2.2f * p.af[b]);                                          /* never still */
+            lv += p.breath * (.75f + .12f * b) + 1.4f * p.half; lv += 1.5f * std::min(3.f, std::max(-4.f, body)) + life * (1.5f * p.gust * (b > 0) + 1.7f * p.aw[b] + 2.2f * p.af[b]);                                          /* never still */
             lv += p.veil * (reed ? 5.f : 6.5f) * (b > 0 && b < 5 ? 1 : .4f) + tired * (2.5f + 1.2f * col) + p.leapUp * (p.leapUp > 0 ? 2.5f + 1.8f * col : 1.6f * col - 1.f) * (reed ? .3f : 1);                                         /* the last of the breath; a leap */
             static const float TC[3][6] = {{0, .2f, .7f, 1, 1, .5f}, {.2f, .6f, 1, .9f, .5f, .2f}, {.4f, .9f, 1, .6f, .3f, .1f}};
             float hit = (reed ? (false ? 6.f : 9.f) : 11.f) * p.chiff * TC[p.att][b] * (.45f + .7f * p.vel) + 4.5f * p.dip * (reed ? .4f : 1);
@@ -198,8 +211,9 @@ struct Players {
     }
     float tick(Solo &p) {
         if (++p.tick >= CB) { p.tick = 0; step(p); if (!p.on) return 0; } if (p.wait > 0) return 0;
-        p.ph += p.inc; if (p.ph >= 1) p.ph -= 1; float w = TAU * (float)p.ph, c1 = std::cos(w), s1 = std::sin(w), c = c1, sn = s1, o = 0;
+        p.ph += p.inc; if (p.ph >= 1) { p.ph -= 1; p.odd = !p.odd; } float w = TAU * (float)p.ph, c1 = std::cos(w), s1 = std::sin(w), c = c1, sn = s1, o = 0;
         for (int k = 0; k < K; ++k) { p.a[k] += p.da[k]; o += p.a[k] * (c * p.c0[k] - sn * p.s0[k]); float cn = c * c1 - sn * s1; sn = sn * c1 + c * s1; c = cn; }
+        if (p.growl > .001f) o *= 1 + p.growl * std::sin(PI * ((float)p.ph + (p.odd ? 1 : 0)));
         /* turbulence: rides on the wave, rings in the tube (peaks near the overtones, never a flat hiss) */
         float n = p.r.bi(), q = 0; for (int b = 0; b < 6; ++b) q += p.bd[b].run(n) * p.ag[b] * (float)(b < 2 ? 3.2f - b : 1.6f - .2f * b) * 1.3f * AIRN[b];
         /* no hiss on top: the deep ones are dull tubes */
@@ -214,10 +228,10 @@ struct Players {
     static constexpr float AIRN[6] = {2.6f, 1.7f, 1.3f, 2.4f, 2.6f, .55f};
     void render(float *L, float *R, int n) {
         /* nothing sounds and the room is empty: nothing to compute */
-        bool any = false; for (auto &p : v) any |= p.on; if (any) still = 0; else if (still > (int)(sr * .4f)) { if (!clean) { rev.clear(); for (auto &h : hall) { std::fill(h.d.b.begin(), h.d.b.end(), 0.f); h.z[0] = h.z[1] = 0; } guard.clear(); clean = true; } std::fill(L, L + n, 0.f); std::fill(R, R + n, 0.f); return; }
-        clean = false;
+        bool any = false; for (auto &p : v) any |= p.on; if (any) still = 0; else if (still > (int)(sr * .4f)) { rest = 9; if (!clean) { rev.clear(); for (auto &h : hall) { std::fill(h.d.b.begin(), h.d.b.end(), 0.f); h.z[0] = h.z[1] = 0; } guard.clear(); clean = true; } std::fill(L, L + n, 0.f); std::fill(R, R + n, 0.f); return; }
+        clean = false; { bool held = false; for (auto &p : v) held |= p.on && p.gate; rest = held ? 0 : rest + (float)n / sr; }
         for (auto &p : v) if (p.on) { const float to = s.cleanUp > 0 && p.key > lowest ? s.cleanUp * room((float)p.key + p.tune0) : 0.f; p.cut = p.cut < 0 ? to : p.cut + (to - p.cut) * std::min(1.f, (float)n / (.08f * sr)); }
-        rough = .085f * (s.wood < .5f ? 4 * s.wood * s.wood : dB(14 * (s.wood - .5f)));
+        rough = .062f * (s.wood < .5f ? 4 * s.wood * s.wood : dB(14 * (s.wood - .5f)));
         if (std::fabs(s.wood - woodNow) > .004f) { woodNow = s.wood; const float q = std::exp2(-SHIFT[s.inst] / 30); for (auto &b : body) { b[0].peak(430 * q, 1.6f, 4 * s.wood, sr); b[1].peak(1180 * q, 2.0f, 13 * s.wood, sr); b[2].peak(2450 * q, 1.7f, 10 * s.wood, sr); } }      /* the cane's own voice */
         const float hc = 1 - std::exp(-TAU * 55 / sr); rev.set(sr, s.size, .25f, .5f, .34f); const float dry = std::cos(s.room * PI / 2), wet = std::sin(s.room * PI / 2), ka = 1 - std::exp(-TAU * 2600 / sr);
         for (int i = 0; i < n; ++i) { float l = 0, r = 0, g[3]{};

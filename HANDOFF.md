@@ -1,7 +1,7 @@
 # HANDOFF - WÜSTENWIND (ney: the player of PUSTEKUCHEN, coloured by a real ney, all calculated)
 
 ## State (24.12.2026)
-- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: Windows test version 4. Do not merge or release before the owner says so.
+- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: Windows test version 5. Do not merge or release before the owner says so.
 - Engine 3 (recorded tones, commit 28d3219) was rejected for its note changes: a new pitch stood after 75 ms, in lines with small gaps it leaned and fell. Engine 4 = `dsp/alive.h` of PUSTEKUCHEN note for note (19 ms, the same numbers), plus the ney.
 - SOLO only (decided 24.12.2026): no POLY mode, no chords. REED took its place on the panel.
 - Presets INIT, CARAVAN, NIGHT DUNES (low), DEEP WELL (bass). SLIDE is 0 everywhere. SCALE is off at the start, HIJAZ on D is set.
@@ -25,11 +25,14 @@
 - `Desert` in src/PluginEditor.cpp: light of the holes (`glow.jpg` per hole by column), embers, sand, stones of the disc. Click the glass: scale; a stone or name: root.
 
 ## Learned
+- What sounds like an app: overtones that move together. Measured with `tools/recorded/inner.py FILE` on real neys: every overtone moves alone (correlation about 0) by 2 to 3 dB at every speed up to 45 Hz, the pitch trembles 4 to 7 cents, the same key differs 4 to 5 dB in colour each time, overtones speak before the ground tone. The fast part and everything above overtone 7 stand below the measured numbers on purpose (there the recording is mostly air; at full size the top gurgles). `WA WB WC JM`, `tint`, `vg`, `speak`, `first` in ney.h are set to that. Before: 0.7 together, 0.6 to 1 dB. Nothing faster than 45 Hz: that is heard as noise.
+- `paint` keeps the loudness while the colour changes. `speak` / `first` only after a rest, or the note changes suffer.
+- Never too much on top (above 6 kHz at least 50 dB below the tone).
 - Test examples with small gaps between the keys, as people really play: overlapping keys hid what was wrong with engine 3.
 - Whatever depends on a jump at a new note (vibrato, breath) must be smoothed, or it clicks.
 - A label on the panel changes in 20 seconds: front.py with a render border, then paste into panel.jpg.
 
 ## Open
-- Feedback on test version 4 (REED .65 and WOOD .7 in INIT: dry enough?).
+- Feedback on test version 5 (life inside the tone). REED .65 and WOOD .7 in INIT were approved ("gefällt mir gut").
 - Before 1.0: section zoom, welcome card, full manual + homepage card (credits!), plugin checker. Not checked: a DAW, a real MPE keyboard, a Mac.
 - Name checked only by a short web search, not in the trademark register.
