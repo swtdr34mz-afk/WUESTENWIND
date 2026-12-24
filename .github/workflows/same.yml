@@ -1,0 +1,33 @@
+# Do two versions sound the same, bit for bit, on the system the players use? Compares this version with test version 5 (0b2a82e) under Windows.
+# Runs when anything that sounds changes, and it only informs.
+name: same sound
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['dsp/**', 'src/PluginProcessor.*', 'tools/take.cpp', '.github/workflows/same.yml']
+permissions:
+  contents: read
+concurrency:
+  group: same-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+      - name: play both
+        shell: bash
+        run: |
+          git worktree add -q ../five 0b2a82e && (cd ../five && git submodule update -q --init)
+          cp tools/take.cpp ../five/tools/take.cpp; sed -i 's/foreach(t ww_test)/foreach(t take)/' ../five/CMakeLists.txt
+          for d in . ../five; do
+            (cd $d; cmake -B build-tools -DWW_TOOLS=ON -DWW_FORMATS=VST3 > /dev/null; cmake --build build-tools --config Release --target take --parallel 4 > log.txt || { tail -30 log.txt; exit 1; })
+          done
+          now=$(find build-tools -name take.exe | head -1); five=$(find ../five/build-tools -name take.exe | head -1)
+          "$now" now.f32; "$now" again.f32; "$now" window.f32 window; "$five" five.f32; "$five" five2.f32
+          md5sum now.f32 again.f32 window.f32 five.f32 five2.f32
+          cmp now.f32 five.f32 && cmp now.f32 again.f32 && cmp now.f32 window.f32 && echo "THE SAME, bit for bit"
