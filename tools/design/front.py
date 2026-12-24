@@ -49,8 +49,8 @@ def knob(x,y,v=0,par=None):
     e.rotation_euler[2]=math.radians(135-270*v); return e
 # ---- the layout (panel units), shared with src/PluginEditor.cpp
 YK=818; PX=lambda i:round(50+1400/12*(i+.5))
-KN_=[('SLIDE',1),('AIR',2),('LIFE',3),('WOOD',4),('VIBRATO',5),('RATE',6),('WARM',7),('ROOM',8),('SIZE',9),('VOLUME',10)]
-PEARLS=[(PX(0)-28,790),(PX(0)-28,846),(PX(11),818),(372,657),(1070,657)]      # SOLO, POLY, MPE, SCALE, WHITE KEYS
+KN_=[('REED',0),('SLIDE',1),('AIR',2),('LIFE',3),('WOOD',4),('VIBRATO',5),('RATE',6),('WARM',7),('ROOM',8),('SIZE',9),('VOLUME',10)]
+PEARLS=[(PX(11),818),(372,657),(1070,657)]      # MPE, SCALE, WHITE KEYS
 def ticks(x,y,n=11,m=silver):
     for k in range(n):
         a=math.radians(225-270*k/(n-1)); q=U(x,y); L=.055 if k in (0,n//2,n-1) else .032; r=KN*1.24+L/2
@@ -86,7 +86,7 @@ def panel():
     for x,y in PEARLS: q=U(x,y); q=(q[0],q[1]); o0=len(C.sc.objects); pearl(q); 
     for o in C.sc.objects:
         if o.name[:1] in 'zl' and abs(o.location.y-U(0,657)[1])<.01: o.location.z=.05
-    text('SOLO',PX(0)+2,790,.004,.185,'Barlow-Bold',silver,'LEFT',1.04); text('POLY',PX(0)+2,846,.004,.185,'Barlow-Bold',silver,'LEFT',1.04); text('MPE',PX(11),YK+78,.004,.185,'Barlow-Bold',silver,sp=1.04)
+    text('MPE',PX(11),YK+78,.004,.185,'Barlow-Bold',silver,sp=1.04)
     text('SCALE',398,657,.066,.185,'Barlow-Bold',silver,'LEFT',1.06); text('WHITE KEYS',1044,657,.066,.185,'Barlow-Bold',silver,'RIGHT',1.06)
 def lights():
     world((.10,.095,.09),.35); room=set(bpy.data.objects)

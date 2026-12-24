@@ -13,7 +13,7 @@ using namespace ww_ui; using namespace wwp; using juce::Colour;
 namespace {
 const Colour AMBER(0xffffb347), INK(0xffffd691);      /* one light for everything that shines: embers */
 constexpr int YK = 818, FRAMES = 96, KNOB = 140;
-constexpr int rowK[10] = { SLIDE, AIR, LIFE, WOOD, VIB, RATE, WARM, ROOM, SIZE, VOL };
+constexpr int rowK[11] = { REED, SLIDE, AIR, LIFE, WOOD, VIB, RATE, WARM, ROOM, SIZE, VOL };
 int col(int i) { return juce::roundToInt(50 + 1400.0 / 12 * (i + 0.5)); }
 const juce::Rectangle<int> WINDOW(50, 44, 1400, 576), DISPLAY(1139, 641, 302, 32), PREV(1139, 641, 34, 32), NEXT(1407, 641, 34, 32), SAVE(1357, 641, 50, 32), NAME(1173, 641, 184, 32);
 /* a square picture made for the screen's pixels, put exactly on them (while the window is being resized it only stretches) */
@@ -244,9 +244,9 @@ Panel::Panel(WuestenwindProcessor &p) : proc(p), window(*this)
     { const auto m = pics::data("BarlowSemiBold_ttf"); face = juce::Typeface::createSystemTypefaceFor(m.getData(), m.getSize()); }
     window.setBounds(WINDOW); addAndMakeVisible(window);
     auto pearl = [&](int pr, int v, juce::Point<int> at, juce::Rectangle<int> r) { addAndMakeVisible(pearls.add(new Pearl(*this, pr, v, at, r))); };
-    pearl(MODE, 0, { col(0) - 28, 790 }, { 50, 763, 98, 54 }); pearl(MODE, 1, { col(0) - 28, 846 }, { 50, 819, 98, 54 }); pearl(MPE, 1, { col(11), YK }, { col(11) - 40, 778, 80, 80 });
+    pearl(MPE, 1, { col(11), YK }, { col(11) - 40, 778, 80, 80 });
     pearl(SCALE, 1, { 372, 657 }, { 340, 637, 112, 57 }); pearl(WHITE, 1, { 1070, 657 }, { 952, 637, 150, 57 });
-    for (int i = 0; i < 10; i++) { auto *c = controls.add(new Control(*this, rowK[i])); c->setBounds(col(i + 1) + 7 - KNOB / 2, YK + 7 - KNOB / 2, KNOB, KNOB); addAndMakeVisible(c); }
+    for (int i = 0; i < 11; i++) { auto *c = controls.add(new Control(*this, rowK[i])); c->setBounds(col(i) + 7 - KNOB / 2, YK + 7 - KNOB / 2, KNOB, KNOB); addAndMakeVisible(c); }
     help.withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(244, 643, 28, 28); addAndMakeVisible(help); kofi.setBounds(280, 643, 28, 28); addAndMakeVisible(kofi);
     tag = pics::load("swtdr34mztag_png");
     entry.setBounds(NAME.reduced(2, 2)); entry.setFont(juce::Font(juce::FontOptions(face)).withHeight(20)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
