@@ -1,16 +1,16 @@
 # HANDOFF - WÜSTENWIND (ney: the player of PUSTEKUCHEN, coloured by a real ney, all calculated)
 
 ## State (24.12.2026)
-- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: Windows test version 8 = sound of version 5 with the owner's settings, new panel. Do not merge or release before the owner says so.
+- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: Windows test version 9 = test version 5 (commit 0b2a82e) in everything that sounds, engine, start values and sounds, with the new panel. Do not merge or release before the owner says so.
 - Engine 3 (recorded tones, commit 28d3219) was rejected for its note changes: a new pitch stood after 75 ms, in lines with small gaps it leaned and fell. Engine 4 = `dsp/alive.h` of PUSTEKUCHEN note for note (19 ms, the same numbers), plus the ney.
 - SOLO only (decided 24.12.2026): no POLY mode, no chords. REED took its place on the panel.
-- Presets INIT, CARAVAN, NIGHT DUNES (low), DEEP WELL (bass). INIT = the start values = the owner's own setting (24.12.2026): SCALE on (HIJAZ on D), REED .83, SLIDE .28, MIX .06, SIZE .28; SLIDE is 0 in the other three.
+- Presets INIT, CARAVAN, NIGHT DUNES (low), DEEP WELL (bass). START VALUES ARE THOSE OF VERSION 5: REED .65, SLIDE 0, MIX 0, SIZE .5, SCALE off. Versions 6 to 8 had others (REED .83, SLIDE .28, MIX .06, SIZE .28, SCALE on; wished for once), and with them version 8 "sounded different" though the engine was the same bit for bit. Never change engine or start values in a version that is about something else. Guards: `ww_test` against `tools/version5.inc`; `take FILE` (tools/take.cpp) built in two versions gives the same file when they sound the same.
 
 ## What the owner wants (from the listening rounds)
 - Exactly PUSTEKUCHEN, only Arabic. Note changes like any flute: nothing leans, flicks or falls between notes. Test "a line with small gaps" guards it.
 - Untamed INSIDE a held note: tries to break out, brushes a neighbour, tips into the octave, never twice alike, controlled. Plain keyboard, no MPE; the mod wheel gives more.
 - Dry, woody, nasal like an oboe or a saxophone, never lovely or dull: REED (oboe table of PUSTEKUCHEN mixed into the overtones) and WOOD (body, friction, pads).
-- REJECTED 24.12.2026 (test version 6, commit f08d106, "hört sich schrecklich an"): grains of air knocking on six short wood answers, with the breath pushing the tone harder. The sound went back to version 5 bit for bit; that is the approved base. The wish itself (feel the stroke of breath touch the wood) is open: only in small steps, one listening example first, never straight into a version.
+- REJECTED 24.12.2026 (test version 6, commit f08d106, "hört sich schrecklich an"): grains of air knocking on six short wood answers, with the breath pushing the tone harder. The sound went back to version 5 bit for bit; that is the approved base, start values included. The wish itself (feel the stroke of breath touch the wood) is open: only in small steps, one listening example first, never straight into a version.
 - Air: behind the tone, warm, damp, in pushes, never an even hiss, no pitch in it. Dry, raw cane. INIT nearly dry, not dull.
 - Examples: ONE file, say what is in it, single and bound tones, never an original recording.
 
@@ -38,6 +38,6 @@
 - Whatever depends on a jump at a new note (vibrato, breath) must be smoothed, or it clicks.
 
 ## Open
-- Feedback on test version 8 (panel).
+- Feedback on test version 9 (panel). Ask whether SCALE on is wanted at the start again.
 - Before 1.0: section zoom, welcome card, full manual + homepage card (credits!), plugin checker. Not checked: a DAW, a real MPE keyboard, a Mac.
 - Name checked only by a short web search, not in the trademark register.

@@ -8,8 +8,14 @@ int main(int argc, char **argv)
     juce::ScopedJuceInitialiser_GUI gui; int bad = 0; auto ok = [&](bool c, const juce::String &n) { std::cout << (c ? "ok   " : "FAIL ") << n << "\n"; if (!c) bad++; };
     WuestenwindProcessor p; const double SR = 48000; p.setPlayConfigDetails(0, 2, SR, 256); p.prepareToPlay(SR, 256);
     for (int i = 0; i < wwp::NPARAM; i++) ok(std::abs(p.value(i) - wwp::DEF[i].def) < .01f, juce::String("start value ") + wwp::DEF[i].id);
-    /* the owner's own setting (24.12.2026): a fresh plugin starts with it, and so does INIT */
-    ok(p.value(wwp::SCALE) > .5f && std::abs(p.value(wwp::REED) - .83f) < .01f && std::abs(p.value(wwp::SLIDE) - .28f) < .01f && std::abs(p.value(wwp::ROOM) - .06f) < .01f && std::abs(p.value(wwp::SIZE) - .28f) < .01f, "a fresh plugin: SCALE on, REED at 3, SLIDE at 10, MIX at 8, SIZE at 10 o'clock");
+    /* START VALUES AND SOUND ARE THOSE OF TEST VERSION 5 (24.12.2026, commit 0b2a82e): asked for twice. A fresh plugin must sound like it, window by window (tools/version5.inc) */
+    ok(p.value(wwp::SCALE) < .5f && std::abs(p.value(wwp::REED) - .65f) < .01f && p.value(wwp::SLIDE) < .001f && p.value(wwp::ROOM) < .001f && std::abs(p.value(wwp::SIZE) - .5f) < .01f, "a fresh plugin starts like test version 5");
+    { static const float V5[] = {
+#include "version5.inc"
+      }; const int KEYS[4] = { 62, 67, 66, 74 }; std::vector<float> now; WuestenwindProcessor q; q.setPlayConfigDetails(0, 2, SR, 480); q.prepareToPlay(SR, 480); juce::AudioBuffer<float> b(2, 480); double all = 0, top = 0, z = 0;
+      for (int i = 0; i < 400; i++) { juce::MidiBuffer m; if (i % 100 == 5) m.addEvent(juce::MidiMessage::noteOn(1, KEYS[i / 100], .75f), 0); if (i % 100 == 85) m.addEvent(juce::MidiMessage::noteOff(1, KEYS[i / 100]), 0); q.processBlock(b, m); for (int k = 0; k < 480; k++) { const double x = b.getSample(0, k); z += .23 * (x - z); all += x * x; top += (x - z) * (x - z); } if (i % 20 == 19) { now.push_back((float)(10 * std::log10(all / 9600 + 1e-9))); now.push_back((float)(10 * std::log10(top / 9600 + 1e-9))); all = top = 0; } }
+      if (argc > 2 && juce::String(argv[2]) == "version5") { for (float v : now) std::cout << juce::String(v, 2) << "f, "; std::cout << "\n"; return 0; }
+      float far = 0; for (size_t i = 0; i < now.size(); i++) far = juce::jmax(far, std::abs(now[i] - V5[i])); ok(now.size() == std::size(V5) && far < .25f, "it sounds like test version 5, farthest off " + juce::String(far, 3) + " dB"); }
     double sr = SR; std::vector<float> rec; auto run = [&](double s, juce::MidiBuffer m) { juce::AudioBuffer<float> b(2, 256); float pk = 0; rec.clear(); for (int i = 0; i < s * sr / 256; i++) { p.processBlock(b, m); m.clear(); pk = juce::jmax(pk, b.getMagnitude(0, 256)); rec.insert(rec.end(), b.getReadPointer(0), b.getReadPointer(0) + 256); } return pk; };
     auto on = [](int n, float v, int c = 1) { return juce::MidiMessage::noteOn(c, n, v); }; auto off = [](int n, int c = 1) { return juce::MidiMessage::noteOff(c, n); };
     auto one = [](std::initializer_list<juce::MidiMessage> l) { juce::MidiBuffer b; for (auto &m : l) b.addEvent(m, 0); return b; };

@@ -102,7 +102,7 @@ if(WW_TOOLS)
         JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XSHM=0 JUCE_USE_XRENDER=0 JUCE_USE_XCURSOR=0
         JUCE_MODAL_LOOPS_PERMITTED=1)
     juce_add_binary_data(WWToolData SOURCES ${WW_DATA})
-    foreach(t ww_test paint_bench film)
+    foreach(t ww_test paint_bench film take)
         juce_add_console_app(${t} PRODUCT_NAME "${t}")
         target_sources(${t} PRIVATE tools/${t}.cpp ${WW_SOURCES})
         target_include_directories(${t} PRIVATE ${WW_INCLUDES})
