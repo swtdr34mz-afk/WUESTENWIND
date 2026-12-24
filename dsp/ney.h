@@ -34,7 +34,7 @@ inline void sheet(int in, float key, float dyn, float reed, Sheet &o) {
     if (reed > .001f) { int j = 0; while (j < NOBOES - 2 && OBOES[j + 1].key <= at) ++j; const float h = clampf((at - OBOES[j].key) / (float)(OBOES[j + 1].key - OBOES[j].key), 0, 1), w = std::min(.80f, .70f * reed * (.75f + .40f * dyn));
         auto a2 = [&](int q, int k) { auto g2 = [&](int z) { z = std::max(0, std::min(NOBOES - 1, z)); return OBOES[z].lv[0][k] + (OBOES[z].lv[1][k] - OBOES[z].lv[0][k]) * dyn; }; return .6f * g2(q) + .2f * g2(q - 1) + .2f * g2(q + 1); };
         for (int k = 0; k < K; ++k) o.lv[k] += (a2(j, k) * (1 - h) + a2(j + 1, k) * h - o.lv[k]) * w; }
-    static const float AIR[6] = {-38, -36, -36, -46, -64, -88}; for (int b = 0; b < 6; ++b) o.air[b] = AIR[b] - (in ? (in == BASS_NEY ? 2.2f : 1.f) * std::max(0, b - 2) * 1.5f : 0.f);
+    static const float AIR[6] = {-39, -37, -38, -49, -68, -92}; for (int b = 0; b < 6; ++b) o.air[b] = AIR[b] - (in ? (in == BASS_NEY ? 2.2f : 1.f) * std::max(0, b - 2) * 1.5f : 0.f);
     float s = 1e-9f; for (int k = 0; k < K; ++k) s += std::pow(10.f, o.lv[k] / 10); s = 10 * std::log10(s); for (int k = 0; k < K; ++k) o.lv[k] -= s;
 }
 struct Band { float g = 0, k = 1, z1 = 0, z2 = 0; void set(float hz, float sr) { g = std::tan(PI * std::min(hz, sr * .4f) / sr); k = 1.0f; } float run(float x) { float hp = (x - (g + k) * z1 - z2) / (1 + g * (g + k)), bp = g * hp + z1; z1 = g * hp + bp; float lp = g * bp + z2; z2 = g * bp + lp; return bp; } };
@@ -46,7 +46,7 @@ struct Solo {
     float tune0 = 0; /* the scale's offset this note began with */ float heavy = 0, wait = 0, held = 0, owe = 0, rise = 0, curve = 0, under = 0, cut = -1; bool leave = false;
     float tl = 0, breathIn = 0, bz = 0; Rng r;
     /* what he does inside a held note */
-    int eKind = -1, eLast = -1; float eAt = 1, eT = .1f, eA = 0, eP = 1, eWait = 0, soul = 0, soulDb = 0, crack = 0, crackTo = 0, fall = 0, fallT = .1f, rub1 = 0, rub2 = 0;
+    int eKind = -1, eLast = -1; float eAt = 1, eT = .1f, eA = 0, eP = 1, eWait = 0, soul = 0, soulDb = 0, crack = 0, crackTo = 0, fall = 0, fallT = .1f, rub1 = 0, rub2 = 0, rub3 = 0;
     /* the breath comes in pushes and sinks in between, never an even stream; dB around its place */
     struct Push { float t = 99, a = 0, up = .2f, hold = .1f, down = .5f; } push[3]; int pushAt = 0; float reedAt = -1, leanAt = 1.5f, breath = 0, wet = 0, vin = 0;
     float u() { return .5f + .5f * r.bi(); } float un(float a, float b) { return a + (b - a) * u(); }
@@ -205,7 +205,7 @@ struct Players {
         /* no hiss on top: the deep ones are dull tubes */
         { float w0 = p.in == BASS_NEY ? .20f : p.in == LOW_NEY ? .23f : .26f; p.bz += w0 * (q - p.bz); p.breathIn += w0 * (p.bz - p.breathIn); q = p.breathIn; }
         q *= 1 + p.pulse * c1; float back = p.tube.read(std::max(2.f, 1 / std::max(p.inc, 1e-5f) - 1)); p.tl += .45f * (back - p.tl); float in = q + .30f * p.tl; p.tube.push(in); q = .55f * q + .42f * in;      /* less of the tube than in PUSTEKUCHEN: no pitch in the breath */
-        p.rub1 += .15f * (n - p.rub1); p.rub2 += .03f * (p.rub1 - p.rub2); q += (p.rub1 - p.rub2) * o * rough;      /* the breath rubs on the raw cane, with the wave */
+        p.rub1 += .11f * (n - p.rub1); p.rub3 += .22f * (p.rub1 - p.rub3); p.rub2 += .03f * (p.rub3 - p.rub2); q += (p.rub3 - p.rub2) * o * rough;      /* the breath rubs on the raw cane, with the wave */
         /* pads closing */
         p.thump *= .9988f; p.thv += (p.thump * n * .02f - p.thz * .0011f - p.thv * .02f); p.thz += p.thv; 
         return o * 1.414f + q + p.thz * .02f * p.vel * (1 + 3 * s.wood); }
