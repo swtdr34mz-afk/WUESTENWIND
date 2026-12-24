@@ -12,7 +12,8 @@ int main(int argc, char **argv)
     for (double sr : { 44100.0, 48000.0 }) for (int prog = -1; prog < 4; prog++) for (int inst = 0; inst < (prog < 1 ? 3 : 1); inst++) {
         WuestenwindProcessor p; p.setPlayConfigDetails(0, 2, sr, 480); p.prepareToPlay(sr, 480); if (prog >= 0) p.setCurrentProgram(prog);
         auto set = [&](int q, float v) { p.param(q)->setValueNotifyingHost(p.param(q)->convertTo0to1(v)); }; if (inst) set(wwp::INST, (float)inst);
-        if (same) { set(wwp::REED, .65f); set(wwp::SLIDE, 0); set(wwp::ROOM, .2f); set(wwp::SIZE, .5f); set(wwp::SCALE, 0); }
+        if (prog < 1) { set(wwp::REED, .65f); set(wwp::AIR, .5f); set(wwp::LIFE, .6f); set(wwp::VIB, .5f); set(wwp::RATE, 4.6f); set(wwp::SLIDE, 0); set(wwp::WOOD, .7f); set(wwp::WARM, .5f); set(wwp::ROOM, 0); set(wwp::SIZE, .5f); } set(wwp::SCALE, 0);      /* the start values of version 5 */
+        if (same) { set(wwp::REED, .65f); set(wwp::SLIDE, 0); set(wwp::ROOM, .2f); set(wwp::SIZE, .5f); } set(wwp::SCALE, 0);
         const int low = inst == 2 || prog == 3 ? 45 : inst == 1 || prog == 2 ? 55 : 62; juce::AudioBuffer<float> b(2, 480);
         std::unique_ptr<juce::AudioProcessorEditor> e(how == "window" ? p.createEditor() : nullptr); 
 #ifndef NO_WIND

@@ -122,8 +122,8 @@ void WuestenwindProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::Mid
 void WuestenwindProcessor::setCurrentProgram(int i)
 {
     if (i < 0 || i >= getNumPrograms()) return;
-    program = i; setUserName({}); float v[NPARAM]; for (int p = 0; p < NPARAM; p++) v[p] = DEF[p].def; for (auto &s : presets()[(size_t)i].set) v[s.p] = s.v;
-    for (int p = 0; p < NPARAM; p++) if (ofTheSound(p)) params[p]->setValueNotifyingHost(params[p]->convertTo0to1(v[p]));
+    program = i; setUserName({}); float v[NPARAM]; bool named[NPARAM] {}; for (int p = 0; p < NPARAM; p++) v[p] = DEF[p].def; for (auto &s : presets()[(size_t)i].set) { v[s.p] = s.v; named[s.p] = true; }
+    for (int p = 0; p < NPARAM; p++) if (ofTheSound(p) || named[p]) params[p]->setValueNotifyingHost(params[p]->convertTo0to1(v[p]));
 }
 void WuestenwindProcessor::getStateInformation(juce::MemoryBlock &dest)
 {

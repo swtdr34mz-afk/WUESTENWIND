@@ -1,10 +1,12 @@
 # HANDOFF - WÜSTENWIND (ney: the player of PUSTEKUCHEN, coloured by a real ney, all calculated)
 
 ## State (24.12.2026)
-- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: Windows test version 9 = test version 5 (commit 0b2a82e) in everything that sounds, engine, start values and sounds, with the new panel. Do not merge or release before the owner says so.
+- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: Windows test version 10. Do not merge or release before the owner says so.
 - Engine 3 (recorded tones, commit 28d3219) was rejected for its note changes: a new pitch stood after 75 ms, in lines with small gaps it leaned and fell. Engine 4 = `dsp/alive.h` of PUSTEKUCHEN note for note (19 ms, the same numbers), plus the ney.
 - SOLO only (decided 24.12.2026): no POLY mode, no chords. REED took its place on the panel.
-- Presets INIT, CARAVAN, NIGHT DUNES (low), DEEP WELL (bass). START VALUES ARE THOSE OF VERSION 5: REED .65, SLIDE 0, MIX 0, SIZE .5, SCALE off. Versions 6 to 8 had others (REED .83, SLIDE .28, MIX .06, SIZE .28, SCALE on; wished for once), and with them version 8 "sounded different" though the engine was the same bit for bit. Never change engine or start values in a version that is about something else. Guards: workflow "same sound" (Windows, bit for bit against 0b2a82e; Windows and Linux differ from each other by design of the dice), `ww_test` against `tools/version5.inc`; `take FILE` (tools/take.cpp) built in two versions gives the same file when they sound the same.
+- INIT = start values = the owner's picture of 25.12.2026 (SCALE on HIJAZ/D, REED .87, SLIDE .22, AIR .57, LIFE .31, WOOD .85, VIB .65, RATE 5.5, WARM .26, ROOM .33, SIZE .51). CARAVAN, NIGHT DUNES (low), DEEP WELL (bass) stand on the start values of version 5 (`FIVE`), so changing INIT never changes them.
+- The sound VERSION 5 opens exactly like test version 5 (0b2a82e), SCALE off: only to compare, TAKE IT OUT BEFORE THE RELEASE.
+- "It sounds different from version 5" (said three times) was never the engine: the delivered files 5 and 9 are the same bit for bit in a host under Windows, live, panel open, fresh and with the owner's settings (workflow "shipped", tools/shipped.py). It was the settings: SCALE on gives five of twelve keys another tone (in HIJAZ on D: C# E F G# B), SLIDE .22 makes a bound change last about 95 ms instead of 11. Guards: workflow "same sound" (Windows against 0b2a82e), `ww_test` against `tools/version5.inc`. Windows and Linux differ from each other (order of the dice).
 
 ## What the owner wants (from the listening rounds)
 - Exactly PUSTEKUCHEN, only Arabic. Note changes like any flute: nothing leans, flicks or falls between notes. Test "a line with small gaps" guards it.
@@ -38,6 +40,6 @@
 - Whatever depends on a jump at a new note (vibrato, breath) must be smoothed, or it clicks.
 
 ## Open
-- Feedback on test version 9 (panel). Ask whether SCALE on is wanted at the start again.
+- Feedback on test version 10: does the VERSION 5 sound match what he remembers? Offered: the three neys take over by pitch (keys below A3 are below the upper ney, it plays them all the same).
 - Before 1.0: section zoom, welcome card, full manual + homepage card (credits!), plugin checker. Not checked: a DAW, a real MPE keyboard, a Mac.
 - Name checked only by a short web search, not in the trademark register.

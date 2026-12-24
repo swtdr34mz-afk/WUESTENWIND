@@ -3,7 +3,7 @@
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
-    { "THE NEYS", u8"Click a ney to play it: NEY, LOW NEY or BASS NEY. Its open holes glow with your breath, and your breath is the wind." },
+    { "THE NEYS", u8"One plays at a time. Click a ney to play it: NEY, LOW NEY or BASS NEY. Its open holes glow with your breath, and your breath is the wind." },
     { "THE DISC", u8"The scale. Click the middle to pick one, click a bead or a name to set the root. Glowing beads are the tones you get, the small ones are quarter tones." },
     { "SCALE", u8"On: only tones of the chosen Arabic scale come out of the keyboard, quarter tones included. Off: normal tuning." },
     { "WHITE KEYS", u8"With SCALE on: the seven white keys are the seven tones, C is the root, the black keys are silent. Off: every key moves to the nearest tone." },

@@ -16,21 +16,26 @@ inline const char *noteName(int pc) { static const char *const N[12] = { "C", "C
 juce::String shownAs(int param, float value);
 inline bool ofTheSound(int p) { return p < VOL; }        /* the scale and its root belong to the piece, not to the sound */
 struct Def { const char *id, *name; float lo, hi, def; const char *unit; };
+/* the start values = INIT = the owner's own setting, read from his picture (25.12.2026) */
 inline const Def DEF[NPARAM] = {
-    { "inst", "INSTRUMENT", 0, NINSTR - 1, ww::alive::NEY, "" }, { "reed", "REED", 0, 1, .65f, "" },
-    { "air", "AIR", 0, 1, .5f, "" }, { "life", "LIFE", 0, 1, .6f, "" }, { "vib", "VIBRATO", 0, 1, .5f, "" }, { "rate", "RATE", 3, 7, 4.6f, "Hz" },
-    { "slide", "SLIDE", 0, 1, 0, "" }, { "wood", "WOOD", 0, 1, .7f, "" }, { "warm", "WARM", 0, 1, .5f, "" },
-    { "room", "ROOM", 0, 1, 0, "" }, { "size", "SIZE", 0, 1, .5f, "" }, { "vol", "VOLUME", -30, 12, 0, "dB" }, { "mpe", "MPE", 0, 1, 1, "" },
-    { "scale", "SCALE", 0, 1, 0, "" }, { "white", "WHITE KEYS", 0, 1, 0, "" }, { "maqam", "MAQAM", 0, maqam::NSCALES - 1, 0, "" }, { "root", "ROOT", 0, 11, 2, "" } };
+    { "inst", "INSTRUMENT", 0, NINSTR - 1, ww::alive::NEY, "" }, { "reed", "REED", 0, 1, .87f, "" },
+    { "air", "AIR", 0, 1, .57f, "" }, { "life", "LIFE", 0, 1, .31f, "" }, { "vib", "VIBRATO", 0, 1, .65f, "" }, { "rate", "RATE", 3, 7, 5.5f, "Hz" },
+    { "slide", "SLIDE", 0, 1, .22f, "" }, { "wood", "WOOD", 0, 1, .85f, "" }, { "warm", "WARM", 0, 1, .26f, "" },
+    { "room", "ROOM", 0, 1, .33f, "" }, { "size", "SIZE", 0, 1, .51f, "" }, { "vol", "VOLUME", -30, 12, 0, "dB" }, { "mpe", "MPE", 0, 1, 1, "" },
+    { "scale", "SCALE", 0, 1, 1, "" }, { "white", "WHITE KEYS", 0, 1, 0, "" }, { "maqam", "MAQAM", 0, maqam::NSCALES - 1, 0, "" }, { "root", "ROOT", 0, 11, 2, "" } };
 struct Set { int p; float v; };
 struct Preset { const char *name; std::vector<Set> set; };
+/* test version 5 of 24.12.2026, the approved sound: its start values. All sounds but INIT stand on them, so a change of the start values above changes only INIT */
+inline const std::vector<Set> FIVE { { INST, ww::alive::NEY }, { REED, .65f }, { AIR, .5f }, { LIFE, .6f }, { VIB, .5f }, { RATE, 4.6f }, { SLIDE, 0 }, { WOOD, .7f }, { WARM, .5f }, { ROOM, 0 }, { SIZE, .5f } };
+inline std::vector<Set> onFive(std::vector<Set> more) { auto v = FIVE; v.insert(v.end(), more.begin(), more.end()); return v; }
 inline const std::vector<Preset> &presets()
 {
     static const std::vector<Preset> p {
-        { "INIT", {} },
-        { "CARAVAN", { { REED, .50f }, { LIFE, .72f }, { VIB, .58f }, { WOOD, .65f }, { ROOM, .30f }, { SIZE, .60f }, { WARM, .54f } } },
-        { "NIGHT DUNES", { { INST, ww::alive::LOW_NEY }, { REED, .30f }, { LIFE, .50f }, { VIB, .35f }, { AIR, .52f }, { WOOD, .45f }, { ROOM, .42f }, { SIZE, .66f }, { WARM, .62f } } },
-        { "DEEP WELL", { { INST, ww::alive::BASS_NEY }, { REED, .70f }, { LIFE, .55f }, { VIB, .40f }, { RATE, 4.2f }, { AIR, .54f }, { WOOD, .80f }, { ROOM, .22f }, { SIZE, .60f }, { WARM, .42f } } } };
+        { "INIT", { { SCALE, 1 } } },
+        { "CARAVAN", onFive({ { REED, .50f }, { LIFE, .72f }, { VIB, .58f }, { WOOD, .65f }, { ROOM, .30f }, { SIZE, .60f }, { WARM, .54f } }) },
+        { "NIGHT DUNES", onFive({ { INST, ww::alive::LOW_NEY }, { REED, .30f }, { LIFE, .50f }, { VIB, .35f }, { AIR, .52f }, { WOOD, .45f }, { ROOM, .42f }, { SIZE, .66f }, { WARM, .62f } }) },
+        { "DEEP WELL", onFive({ { INST, ww::alive::BASS_NEY }, { REED, .70f }, { LIFE, .55f }, { VIB, .40f }, { RATE, 4.2f }, { AIR, .54f }, { WOOD, .80f }, { ROOM, .22f }, { SIZE, .60f }, { WARM, .42f } }) },
+        { "VERSION 5", onFive({ { SCALE, 0 } }) } };      /* only in test versions, to compare: it opens exactly as test version 5 did */
     return p;
 }
 }

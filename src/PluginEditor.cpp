@@ -197,7 +197,8 @@ void Desert::step(float dt)
     const int inst = juce::roundToInt(panel.proc.value(INST));
     for (int i = 0; i < 3; i++) {      /* the ney that is played lies in the sun, its holes glimmer; the other two in the shade */
         const float br = panel.proc.breathOf(i), to = i == inst ? 0.0f : i == hover ? 0.08f : 0.26f; dim[i] = dim[i] < 0 ? to : dim[i] + (to - dim[i]) * juce::jmin(1.0f, dt * 7); if (std::abs(dim[i] - to) < 0.003f) dim[i] = to; if (std::abs(dim[i] - dimShown[i]) > 0.006f || (dim[i] == to && dimShown[i] != to)) { dimShown[i] = dim[i]; repaint(at[i]); }
-        bool open[6]; holes(i, panel.proc.fingered(i), open); for (int k = 0; k < 6; k++) light(i * 6 + k, open[k] && br > 0.004f ? juce::jmin(1.0f, 0.34f + 0.85f * br) * juce::jmin(1.0f, br * 12) : i == inst ? 0.12f : 0.0f, dt, 24, 7); }
+        bool open[6]; holes(i, panel.proc.fingered(i), open); bool shut = panel.proc.fingered(i) >= 0; for (bool o : open) shut = shut && !o;      /* all holes covered, the lowest tones: they glow dark red under the fingers, so every tone shows */
+        for (int k = 0; k < 6; k++) light(i * 6 + k, (open[k] || shut) && br > 0.004f ? (shut ? 0.42f : juce::jmin(1.0f, 0.34f + 0.85f * br)) * juce::jmin(1.0f, br * 12) : i == inst ? 0.12f : 0.0f, dt, 24, 7); }
     const auto &sc = maqam::SCALES[juce::roundToInt(panel.proc.value(MAQAM))]; const int root = juce::roundToInt(panel.proc.value(ROOT)); const bool on = panel.proc.value(SCALE) > .5f; const uint32_t now = panel.proc.sounding(); uint32_t in = 0;
     for (float c : sc.c) in |= 1u << (((juce::roundToInt(((float)root * 100 + sc.root + c) / 50)) % 24 + 24) % 24);
     for (int i = 0; i < 24; i++) light(STONES + i, (now >> i & 1) ? 1.0f : (in >> i & 1) ? (on ? (i == 2 * root ? 0.66f : 0.42f) : 0.14f) : 0.0f, dt, 22, 6);

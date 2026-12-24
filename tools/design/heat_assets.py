@@ -19,6 +19,11 @@ def put(x,y,t,f,sp=0,anchor='mm'):
 for x,t in zip(sc['kx'],('REED','SLIDE','AIR','LIFE','WOOD','VIB','RATE','WARM','ROOM','SIZE','VOLUME')): put(x,sc['ky']-74,t,ft('Kufam-Name',18),1.6)
 put(586,34,'WÜSTENWIND',ft('Kufam-Name',35),8); cx,cy,_=sc['disc']; sq=.974; NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
 for i,t in enumerate(NAMES): a=math.radians(30*i); put(cx+119*math.sin(a),cy-119*math.cos(a)*sq,t,ft('Kufam-Name',19))
+NEYS=[(-60,150,905,96,.40),(-60,318,1010,268,.50),(-60,522,1032,462,.62)]
+for (xa,ya,xb,yb,_),t,x,h in zip(NEYS,('NEY','LOW NEY','BASS NEY'),(142,162,168),(17,18,20)):      # each flute says who it is, along its own slope
+    im=Image.new('L',(int(230*k),int(60*k)),0); e=ImageDraw.Draw(im); f_=ft('Kufam-Name',h); w=[e.textlength(c,font=f_)+2.2*k for c in t]; X=115*k-(sum(w)-2.2*k)/2
+    for c,q in zip(t,w): e.text((X,30*k),c,font=f_,fill=255,anchor='lm'); X+=q
+    im=im.rotate(math.degrees(math.atan2(ya-yb,xb-xa)),Image.BICUBIC); y=ya+(yb-ya)*(x-xa)/(xb-xa)-.5*h; burn.paste(255,(int((x-115)*k),int((y-30)*k)),im)
 tag=Image.open(H_+'/../../res/swtdr34mz-tag.png').convert('RGBA'); a=tag.split()[3] if np.asarray(tag.split()[3]).min()<250 else tag.convert('L'); hh=int(30*k); a=a.resize((int(a.width*hh/a.height),hh),Image.LANCZOS); burn.paste(255,(int(40*k),int(19*k)),a); print('tag ends at',40+a.width/k)
 COAL=(806,902,1062)
 for x,t in zip(COAL,('SCALE','WHITE KEYS','MPE')): put(x+15,34,t,ft('Kufam-Name',16),1,'lm'); d.ellipse([(x-7.5)*k,(34-7.5)*k,(x+7.5)*k,(34+7.5)*k],fill=255)
@@ -68,7 +73,7 @@ p=ex(f'{B}/knob/pointer.exr',4); pa=p[...,3]; col=tone(p[...,:3]/np.maximum(pa[.
 T,DIST=math.radians(13),34.
 def U(px,py,z=0.): a,b=(px-750)/(100*DIST),(480-py)/(100*DIST); ct,s_=math.cos(T),math.sin(T); d=(a,s_+b*ct,-ct+b*s_); t=(z-ct*DIST)/d[2]; return a*t,-s_*DIST+d[1]*t
 def P(x,y,z): ct,s_=math.cos(T),math.sin(T); v=(x,y+s_*DIST,z-ct*DIST); dep=v[1]*s_-v[2]*ct; return 750+100*DIST*x/dep,480-100*DIST*(v[1]*ct+v[2]*s_)/dep
-NEYS=[(-60,150,905,96,.40),(-60,318,1010,268,.50),(-60,522,1032,462,.62)]; HL=[.40,.47,.54,.65,.72,.79]; X=[];YY=[]
+HL=[.40,.47,.54,.65,.72,.79]; X=[];YY=[]
 for xa,ya,xb,yb,r in NEYS:
     a,c=U(xa,ya),U(xb,yb); L_=math.dist(a,c); an=math.atan2(c[1]-a[1],c[0]-a[0]); q=[P(a[0]+L_*h*math.cos(an),a[1]+L_*h*math.sin(an),r*1.24) for h in HL]; X.append([v[0] for v in q]); YY.append([v[1] for v in q])
 f1=lambda v:'{ '+', '.join('%.1ff'%x for x in v)+' }'
