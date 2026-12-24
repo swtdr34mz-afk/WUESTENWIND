@@ -1,16 +1,17 @@
 # HANDOFF - WÜSTENWIND (ney: the player of PUSTEKUCHEN, coloured by a real ney, all calculated)
 
 ## State (24.12.2026)
-- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: Windows test version 5. Do not merge or release before the owner says so.
+- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: Windows test version 6. Do not merge or release before the owner says so.
 - Engine 3 (recorded tones, commit 28d3219) was rejected for its note changes: a new pitch stood after 75 ms, in lines with small gaps it leaned and fell. Engine 4 = `dsp/alive.h` of PUSTEKUCHEN note for note (19 ms, the same numbers), plus the ney.
 - SOLO only (decided 24.12.2026): no POLY mode, no chords. REED took its place on the panel.
-- Presets INIT, CARAVAN, NIGHT DUNES (low), DEEP WELL (bass). SLIDE is 0 everywhere. SCALE is off at the start, HIJAZ on D is set.
+- Presets INIT, CARAVAN, NIGHT DUNES (low), DEEP WELL (bass). INIT = the start values = the owner's own setting (24.12.2026): SCALE on (HIJAZ on D), REED .83, SLIDE .28, MIX .06, SIZE .28; SLIDE is 0 in the other three.
 
 ## What the owner wants (from the listening rounds)
 - Exactly PUSTEKUCHEN, only Arabic. Note changes like any flute: nothing leans, flicks or falls between notes. Test "a line with small gaps" guards it.
 - Untamed INSIDE a held note: tries to break out, brushes a neighbour, tips into the octave, never twice alike, controlled. Plain keyboard, no MPE; the mod wheel gives more.
 - Dry, woody, nasal like an oboe or a saxophone, never lovely or dull: REED (oboe table of PUSTEKUCHEN mixed into the overtones) and WOOD (body, friction, pads).
-- Air: behind the tone, warm, damp, in pushes, never an even hiss, no pitch in it. Dry, raw cane. INIT without any room, not dull.
+- One wants to feel the stroke of breath touch the wood: `strike` / `stroke` / `mode` in ney.h (grains of air knock on six short wood answers, 200 to 1600 Hz, strong for 50 to 100 ms at a beginning, then only a trace). Weaker inside a line. Hear it alone: `only=1` in tools/live.py.
+- Air: behind the tone, warm, damp, in pushes, never an even hiss, no pitch in it. Dry, raw cane. INIT nearly dry, not dull.
 - Examples: ONE file, say what is in it, single and bound tones, never an original recording.
 
 ## Code
@@ -33,6 +34,6 @@
 - A label on the panel changes in 20 seconds: front.py with a render border, then paste into panel.jpg.
 
 ## Open
-- Feedback on test version 5 (life inside the tone). REED .65 and WOOD .7 in INIT were approved ("gefällt mir gut").
+- Feedback on test version 6 (breath on wood).
 - Before 1.0: section zoom, welcome card, full manual + homepage card (credits!), plugin checker. Not checked: a DAW, a real MPE keyboard, a Mac.
 - Name checked only by a short web search, not in the trademark register.

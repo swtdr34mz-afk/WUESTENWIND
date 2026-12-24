@@ -17,20 +17,20 @@ juce::String shownAs(int param, float value);
 inline bool ofTheSound(int p) { return p < VOL; }        /* the scale and its root belong to the piece, not to the sound */
 struct Def { const char *id, *name; float lo, hi, def; const char *unit; };
 inline const Def DEF[NPARAM] = {
-    { "inst", "INSTRUMENT", 0, NINSTR - 1, ww::alive::NEY, "" }, { "reed", "REED", 0, 1, .65f, "" },
+    { "inst", "INSTRUMENT", 0, NINSTR - 1, ww::alive::NEY, "" }, { "reed", "REED", 0, 1, .83f, "" },
     { "air", "AIR", 0, 1, .5f, "" }, { "life", "LIFE", 0, 1, .6f, "" }, { "vib", "VIBRATO", 0, 1, .5f, "" }, { "rate", "RATE", 3, 7, 4.6f, "Hz" },
-    { "slide", "SLIDE", 0, 1, 0, "" }, { "wood", "WOOD", 0, 1, .7f, "" }, { "warm", "WARM", 0, 1, .5f, "" },
-    { "room", "ROOM", 0, 1, 0, "" }, { "size", "SIZE", 0, 1, .5f, "" }, { "vol", "VOLUME", -30, 12, 0, "dB" }, { "mpe", "MPE", 0, 1, 1, "" },
-    { "scale", "SCALE", 0, 1, 0, "" }, { "white", "WHITE KEYS", 0, 1, 0, "" }, { "maqam", "MAQAM", 0, maqam::NSCALES - 1, 0, "" }, { "root", "ROOT", 0, 11, 2, "" } };
+    { "slide", "SLIDE", 0, 1, .28f, "" }, { "wood", "WOOD", 0, 1, .7f, "" }, { "warm", "WARM", 0, 1, .5f, "" },
+    { "room", "ROOM", 0, 1, .06f, "" }, { "size", "SIZE", 0, 1, .28f, "" }, { "vol", "VOLUME", -30, 12, 0, "dB" }, { "mpe", "MPE", 0, 1, 1, "" },
+    { "scale", "SCALE", 0, 1, 1, "" }, { "white", "WHITE KEYS", 0, 1, 0, "" }, { "maqam", "MAQAM", 0, maqam::NSCALES - 1, 0, "" }, { "root", "ROOT", 0, 11, 2, "" } };
 struct Set { int p; float v; };
 struct Preset { const char *name; std::vector<Set> set; };
 inline const std::vector<Preset> &presets()
 {
     static const std::vector<Preset> p {
         { "INIT", {} },
-        { "CARAVAN", { { REED, .50f }, { LIFE, .72f }, { VIB, .58f }, { WOOD, .65f }, { ROOM, .30f }, { SIZE, .60f }, { WARM, .54f } } },
-        { "NIGHT DUNES", { { INST, ww::alive::LOW_NEY }, { REED, .30f }, { LIFE, .50f }, { VIB, .35f }, { AIR, .52f }, { WOOD, .45f }, { ROOM, .42f }, { SIZE, .66f }, { WARM, .62f } } },
-        { "DEEP WELL", { { INST, ww::alive::BASS_NEY }, { REED, .70f }, { LIFE, .55f }, { VIB, .40f }, { RATE, 4.2f }, { AIR, .54f }, { WOOD, .80f }, { ROOM, .22f }, { SIZE, .60f }, { WARM, .42f } } } };
+        { "CARAVAN", { { REED, .50f }, { SLIDE, 0 }, { LIFE, .72f }, { VIB, .58f }, { WOOD, .65f }, { ROOM, .30f }, { SIZE, .60f }, { WARM, .54f } } },
+        { "NIGHT DUNES", { { INST, ww::alive::LOW_NEY }, { REED, .30f }, { SLIDE, 0 }, { LIFE, .50f }, { VIB, .35f }, { AIR, .52f }, { WOOD, .45f }, { ROOM, .42f }, { SIZE, .66f }, { WARM, .62f } } },
+        { "DEEP WELL", { { INST, ww::alive::BASS_NEY }, { REED, .70f }, { SLIDE, 0 }, { LIFE, .55f }, { VIB, .40f }, { RATE, 4.2f }, { AIR, .54f }, { WOOD, .80f }, { ROOM, .22f }, { SIZE, .60f }, { WARM, .42f } } } };
     return p;
 }
 }
