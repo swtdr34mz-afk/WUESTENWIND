@@ -1,0 +1,135 @@
+"""WUESTENWIND: recorded ney tones moved by a player. One breath = one pitch curve and one strength curve; every new recording enters in step with the sounding wave."""
+import numpy as np, glob, os, ctypes as C, subprocess
+from scipy.ndimage import median_filter, uniform_filter1d, gaussian_filter1d
+from scipy.signal import firwin, fftconvolve
+from pit import load, yin
+SR=48000
+def gau(x,s):
+    if s<40: return gaussian_filter1d(x,s)
+    w=max(3,int(s*2)|1); y=x
+    for _ in range(3): y=uniform_filter1d(y,w)
+    return y
+R=os.environ.get('NEY_REF','/home/claude/ref/ney0/')
+def smo(u): u=np.clip(u,0,1); return u*u*(3-2*u)
+def cub(x,p):
+    i=np.clip(p.astype(int),1,len(x)-3); f=p-i; f=f[:,None] if x.ndim>1 else f; a,b,c,d=x[i-1],x[i],x[i+1],x[i+2]; return b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)))
+OCT=np.array([200,350,600,1000,1700,2800,4500,7500.])
+def colour(x):
+    S=np.abs(np.fft.rfft(x*np.hanning(len(x))))**2; f=np.fft.rfftfreq(len(x),1/SR); return np.array([10*np.log10(S[(f>o/1.33)&(f<=o*1.33)].sum()/S.sum()+1e-9) for o in OCT])
+def prep(f):
+    k=int(os.path.basename(f)[:2]); x=load(f)
+    if k>70: x=np.interp(np.arange(0,len(x)-1,.5),np.arange(len(x)),x); k-=12        # half speed = a tube of twice the length: a deep ney
+    t,m,c,l=yin(x); n=len(x)
+    ok=(c<.32)&(np.abs(m-k)<.9); l_=l
+    good=np.where(ok&(l>l.max()-14))[0]; a,b=t[good[0]],t[good[-1]]
+    m2=np.interp(t,t[ok],m[ok]); m2=gau(median_filter(m2,5),2); s=np.arange(n)/SR; M=np.interp(s,t,m2); a=max(a,.02); b=min(b,n/SR-.03)
+    lev=gau((x**2),.012*SR)**.5; slow=gau(lev,.11*SR); x=x/np.maximum(slow,slow.max()*.05)**.65       # the slow swell belongs to the player, the quick life stays
+    i0,i1=int(a*SR),int(b*SR); x=x[i0:i1]; M=M[i0:i1]
+    rate=2**((M-k)/12); pos=np.cumsum(rate)/1.0; pos-=pos[0]; N=int(pos[-1]); inv=np.interp(np.arange(N),pos,np.arange(len(pos)))  # flat pitch, exactly k
+    y=cub(x,inv); dev=np.interp(inv,np.arange(len(M)),M)-k; dev-=gau(dev,.5*SR)                      # his own trembling, kept beside it
+    per=SR/(440*2**((k-69)/12)); nn=np.arange(len(y)); H=0*y; W=0       # tone and air apart: what repeats from wave to wave is the reed, the rest is air
+    for j in range(-5,6): w=np.cos(np.pi*j/12)**2; H+=w*cub(y,np.clip(nn+j*per,1,len(y)-4)); W+=w
+    H/=W; g=H.std(); air=y-H; e=gau(np.convolve(air*air,np.ones(240)/240,'same'),60)**.5; base=median_filter(e[::240],41); base=np.interp(np.arange(len(e)),np.arange(len(base))*240,base); y=H+air*np.minimum(1,(1.12*base/np.maximum(e,1e-9)))**1.5;  col=colour(y/g); return dict(k=k,x=np.stack([H/g,(y-H)/g],1),dev=dev,name=os.path.basename(f)[:2],col=col)
+DARK=0; AIRDB=float(os.environ.get('AIRDB','0'))
+S=[prep(f) for f in sorted(glob.glob(R+'*.wav'))]
+S=[s for s in S if len(s['x'])>.7*SR and s['name'] not in ('70S2',)]
+fit=np.array([np.polyfit([s['k'] for s in S],[s['col'][j] for s in S],1) for j in range(len(OCT))])
+def even(s):   # the recordings lean toward one common colour, so the line stays one instrument
+    want=fit[:,0]*s['k']+fit[:,1]; e=np.clip((want-s['col'])*.5,-6,5); n=2049; f=np.linspace(0,SR/2,1025); g=np.interp(np.log2(np.maximum(f,20)),np.log2(OCT),e); H=10**(g/20); h=np.fft.irfft(H,2048); h=np.roll(h,1024)*np.hanning(2048); s['x']=np.stack([fftconvolve(s['x'][:,q],h,'same') for q in (0,1)],1); s['x']/=s['x'][:,0].std()
+for s in S: even(s)
+AOC=np.array([90,180,350,700,1400,2800,5600,9000.])
+def abands(x): S_=np.abs(np.fft.rfft(x*np.hanning(len(x))))**2; f=np.fft.rfftfreq(len(x),1/SR); return np.array([10*np.log10(S_[(f>o/1.4)&(f<=o*1.4)].mean()+1e-12) for o in AOC])-10*np.log10(len(x))
+goal=np.median([abands(s['x'][:,1]) for s in S],0)+np.array([-3,-1,0,0,0,-1.5,-4,-6])   # one and the same warm air for all of them
+for s in S:
+    e=np.clip(goal-abands(s['x'][:,1]),-14,10); f=np.linspace(0,SR/2,1025); H=10**(np.interp(np.log2(np.maximum(f,20)),np.log2(AOC),e)/20); h_=np.roll(np.fft.irfft(H,2048),1024)*np.hanning(2048); s['x'][:,1]=fftconvolve(s['x'][:,1],h_,'same')
+def play(P,seed=1,vib=1.,tail=4.):
+    """P: phrases = lists of (seconds, key, strength, how, graces); pauses are (seconds,). how: s = slides in with the lips, t = tongue, u = from below, v = wide vibrato"""
+    r=np.random.default_rng(seed); T=sum(sum(n[0] for n in p) if isinstance(p,list) else p[0] for p in P)*1.12+tail+1; out=np.zeros(int(T*SR)); at=.35; used=[]; log=[]
+    for p in P:
+        if not isinstance(p,list): at+=p[0]*(1+r.uniform(-.06,.1)); continue
+        d=[n[0]*(1+r.uniform(-.045,.06)) for n in p]; d[-1]*=1.05; L=sum(d); rel=.42; n=int((L+rel)*SR); t=np.arange(n)/SR; h=8; tc=t[::h]
+        K=np.full(len(tc),float(p[0][1])); dB=np.zeros(len(tc)); F=np.zeros(len(tc)); st=np.cumsum([0]+d[:-1]); cur=p[0][1]; strike=[]
+        # pitch: finger by finger, never a staircase of equal steps
+        for i,q in enumerate(p):
+            a=st[i]; how=q[3] if len(q)>3 else ''; gr=q[4] if len(q)>4 else (); seq=list(gr)+[q[1]]; x=a+r.normal()*.006*(i>0)
+            for j,k in enumerate(seq):
+                if i==0 and j==0: K[:]=k; cur=k; x+=r.uniform(.07,.10) if len(seq)>1 else 0; continue
+                leap=k-cur
+                if leap==0: continue
+                w=(r.uniform(.026,.040)+.0012*abs(leap)) if 's' not in how or j<len(seq)-1 else r.uniform(.055,.075)      # a finger, not a glide: 20 to 26 ms from tone to tone
+                if abs(leap)>=4.5 and 's' not in how:         # a leap lifts one finger after the other
+                    mid=cur+np.sign(leap)*max(1,round(abs(leap)*r.uniform(.4,.65))); g=r.uniform(.014,.024); K+=(mid-cur)*smo((tc-x+g+.012)/.024); K+=(k-mid)*smo((tc-x+.012)/(.020+w*.3))
+                else: K+=leap*smo((tc-x+w*.5)/w)
+                land=r.normal()*.09-.03*np.sign(leap); u=np.clip(tc-x-w*.4,0,9); K+=land*np.exp(-u/.045)*(tc>x)*smo(u/.02)
+                dip=r.choice([r.uniform(.8,2.4),r.uniform(2.,4.5)])+.12*min(8,abs(leap)); wd=r.uniform(.014,.022)
+                if 't' in how and j==0: dip=r.uniform(10,15); wd=.022
+                hole=np.exp(-((tc-x)/wd)**2); dB-=dip*hole; F-=(2.0+1.1*dip)*hole; cur=k; strike.append((x,k)); 
+                if j<len(seq)-1: x+=r.uniform(.065,.105)
+            if 't' in how and len(gr)==0 and i and q[1]==p[i-1][1]: dB-=r.uniform(10,15)*np.exp(-((tc-a)/.024)**2)
+        # strength: a long arch over the phrase, a smaller one over every long tone
+        arch=np.interp(tc,np.r_[0,[st[i]+d[i]*.45 for i in range(len(p))],L],np.r_[p[0][2]-.10,[q[2] for q in p],p[-1][2]-.22]); arch=gau(arch,.09*SR/h)
+        for i,q in enumerate(p):
+            if d[i]>.9: u=(tc-st[i])/d[i]; pk=r.uniform(.45,.65); arch+=.13*np.where((u>0)&(u<1),np.where(u<pk,smo(u/pk),smo((1-u)/(1-pk))),0)-.05*smo((tc-st[i])/.1)*(1-smo((tc-st[i]-d[i]+.1)/.1))
+        w1=np.interp(tc,np.arange(0,L+1,.17),r.normal(size=len(np.arange(0,L+1,.17)))); w2=np.interp(tc,np.arange(0,L+1,.055),r.normal(size=len(np.arange(0,L+1,.055)))); w1=gau(w1,.05*SR/h); w2=gau(w2,.015*SR/h)
+        V=np.zeros(len(tc)); O=np.zeros(len(tc))
+        for i,q in enumerate(p):
+            if d[i]>.8:
+                u=(tc-st[i])/d[i]; pk=r.uniform(.50,.72); inside=(u>0)&(u<1); O+=np.where(inside,np.where(u<pk,smo((u-.12)/(pk-.12)),1-smo((u-pk)/(1.05-pk))),0)*(1.25 if q[2]>.8 else .75)
+        O=gau(O,.03*SR/h)
+        for i,q in enumerate(p):
+            if d[i]>.8:
+                wide='v' in (q[3] if len(q)>3 else ''); on=r.uniform(.28,.42)*min(d[i],2.4); V+=smo((tc-st[i]-on*1.25)/(.40*d[i]))*(1-smo((tc-st[i]-d[i]+.14)/.14))*(1.5 if wide else .8)
+        f=4.6+.8*w1; ph=2*np.pi*np.cumsum(f)*h/SR; vb=V*vib*(np.sin(ph)+.18*np.sin(2*ph+.7))*(1+.25*w1)
+        K+=.11*vb+.050*w1+.030*w2
+        if 'u' in (p[0][3] if len(p[0])>3 else ''): K-=r.uniform(.5,.8)*np.exp(-(tc/.085)**1.5)
+        else: K-=r.uniform(.15,.35)*np.exp(-tc/.05)
+        K-=r.uniform(.4,.9)*smo((tc-L+.15)/.45)
+        dB+=-17*(1-np.clip(arch,0,1.05))+.55*vb+.85*w1+.55*w2
+        on=np.interp(tc,np.array([0,.02,.04,.06,.08,.10,.13,.17,.24])*2.4,[-50,-26,-15,-10,-7.5,-5.5,-3.5,-1.8,0]); en=-46*np.clip((tc-L+.02)/(rel),0,1)**1.35; dB+=on+en
+        # recordings: one for every tone that is held; quick ones stay in the breath that is already sounding
+        heads=[(0,p[0][1],d[0])]+[(st[i],q[1],d[i]) for i,q in enumerate(p) if i and d[i]>.16]; mix=np.zeros((n,2)); Kf=np.interp(t,tc,K); dev=np.zeros(n)
+        for i,(a,k,dd) in enumerate(heads):
+            b=heads[i+1][0] if i+1<len(heads) else L+rel; need=(b-a)*SR; lp=r.uniform(.022,.034) if i else 0; i0=int(max(0,a-lp)*SR); i1=min(n,int((b+.05)*SR)) if i+1<len(heads) else n
+            rank=sorted(S,key=lambda s:abs(s['k']-k)*3+(s['name'] in used[-2:])*2.4+max(0,need/SR+.2-len(s['x'])/SR)*.9+r.uniform(0,.5)); top=None
+            def fit_(x,per,st0,ref,cu):
+                best=(-9,st0,1); m=len(x)
+                for c in np.arange(0,per,per/64):
+                    z=cub(x[:,0],np.clip(st0+c+cu,1,m-4)); e=(z*z).sum()+1e-9; v=(z*ref).sum()/np.sqrt(e*(ref*ref).sum()+1e-9)
+                    if v>best[0]: best=(v,st0+c,np.sqrt((ref*ref).sum()/e))
+                return best
+            for s in rank[:4 if i else 1]:
+                x=s['x']; m=len(x); rt=2**((Kf[i0:i1]-s['k'])/12); per=SR/(440*2**((s['k']-69)/12)); room=max(0,m-need*rt.mean()*1.02-per*3-900); start=300+r.uniform(0,.6)*room; cum=np.cumsum(rt)-rt[0]; v=1
+                if i: q=min(int(2*lp*SR),i1-i0); v,start,g=fit_(x,per,start,mix[i0:i0+q,0],cum[:q])
+                if top is None or v>top[0]+.03: top=(v,s,x,m,rt,per,start,cum)
+                if v>.92: break
+            v,s,x,m,rt,per,start,cum=top; used.append(s['name'])
+            if i: log.append(v)
+            z=np.zeros((i1-i0,2)); de=np.zeros(i1-i0); done=0; base=start; pos=start+cum; g0=np.ones(i1-i0)
+            if i: g0*=smo(np.arange(i1-i0)/(2*lp*SR)); q=min(i1-i0,int(2*lp*SR)); mix[i0:i0+q]*=1-smo(np.arange(q)/(2*lp*SR))[:,None]; mix[i0+q:]=0
+            while True:       # longer than the recording: over into another place of it, in step
+                over=np.where(pos>m-1400)[0]
+                if len(over)==0 or over[0]>=len(pos)-10: z[done:]+=cub(x,np.clip(pos[done:],1,m-4)); de[done:]=s['dev'][np.clip(pos[done:],0,m-1).astype(int)]; break
+                fl=int(.09*SR); j=max(done+10,over[0]-fl); q=min(fl,len(pos)-j); old=cub(x,np.clip(pos[j:j+q],1,m-4)); v,s2,_=fit_(x,per,m*r.uniform(.2,.45),old[:,0],pos[j:j+q]-pos[j]); log.append(v); z[done:j]+=cub(x,np.clip(pos[done:j],1,m-4)); u=smo(np.arange(q)/fl)[:,None]; np2=s2+(pos-pos[j]); z[j:j+q]+=old*(1-u)+cub(x,np.clip(np2[j:j+q],1,m-4))*u; de[done:j+q]=s['dev'][np.clip(pos[done:j+q],0,m-1).astype(int)]; pos=np2; done=j+q
+            mix[i0:i1]+=z*g0[:,None]; dev[i0:i1]=dev[i0:i1]*(1-g0)+de*g0
+        # his own trembling comes back as a small bend of the finished breath
+        shift=np.cumsum(2**(gau(dev,.004*SR)*.6/12)-1); shift-=np.linspace(0,shift[-1],n); mix=cub(mix,np.clip(np.arange(n)+shift,1,n-4))
+        # the reed opens with the breath: overtones grow faster than the tone itself
+        D=np.interp(t,tc,dB); Ot=np.interp(t,tc,O+.10*w1); Fm=np.interp(t,tc,F); a=np.clip(D+4,-30,3); tone=mix[:,0]; air=mix[:,1]; last=0*tone; y=0*tone
+        for fc,go,sl in ((500,0,0),(1300,3,.30),(2600,5,.50),(30000,6,.60)):
+            cur_=fftconvolve(tone,firwin(301,fc,fs=SR),'same') if fc<20000 else tone; y+=(cur_-last)*10**((D+sl*a+go*Ot+(0 if go==0 else Fm))/20); last=cur_
+        # the air has a life of its own: it is there before the tone, stays after it and never stands still
+        w3=np.interp(tc,np.arange(0,L+1,.09),r.normal(size=len(np.arange(0,L+1,.09)))); w3=gau(w3,.05*SR/h); early=np.maximum(dB,-30+6*w3*.2-46*np.clip((tc-L)/rel,0,1)-30*(1-smo(tc/.05))); A=(.55*early+.45*dB+1.1*w3+1.5*O)*1+.45*F+AIRDB
+        y+=air*10**(np.interp(t,tc,A)/20)
+        y[-480:]*=np.linspace(1,0,480); p0=int(at*SR); out[p0:p0+n]+=y; at+=L
+    return out[:int((at+tail)*SR)],np.array(log)
+def finish(y,name,mix=.40,size=.72,stage=.2,db=-3):
+    from scipy.signal import butter,sosfilt
+    y=sosfilt(butter(2,90,'high',fs=SR,output='sos'),y); y=y/np.abs(y).max()*.4; l=y.astype(np.float32).copy(); r=l.copy(); q=C.CDLL('/tmp/td/room.so').room; F=C.POINTER(C.c_float); q(l.ctypes.data_as(F),r.ctypes.data_as(F),len(l),C.c_float(mix),C.c_float(size),C.c_float(stage)); o=np.stack([l,r],1); o*=10**(db/20)/np.abs(o).max()
+    from scipy.io import wavfile; wavfile.write(name+'.wav',SR,(o*32767).astype('i2')); subprocess.run(['ffmpeg','-y','-v','quiet','-i',name+'.wav','-b:a','256k',name+'.mp3']); return o
+B=60.5      # the quarter tone of Bayati on B
+single=[[(.45,59,.45),(3.0,62,.78)],(.8,),[(.35,60,.45),(3.2,64,.88)],(1.2,)]
+taksim=[[(.55,59,.45),(5.2,64,.86),(.40,66,.86),(.45,64,.76),(.55,62,.70),(1.6,B,.64),(.40,62,.66),(.35,B,.60),(3.2,59,.56)],(1.0,),
+ [(.40,62,.55),(2.4,64,.82,'s'),(.45,66,.88),(2.2,67,.96,'',(66,)),(.35,66,.86),(.35,67,.86),(.50,66,.80),(1.5,64,.74),(.45,62,.68),(.50,64,.70),(2.6,62,.68,'s',(64,))],(.9,),
+ [(.40,59,.45),(1.5,62,.76,'s'),(.45,64,.78),(.50,62,.70),(1.8,B,.66,'',(62,)),(.40,59,.58),(.45,57.8,.55),(4.6,59,.54,'s')]]
+if __name__=='__main__':
+    print([(s['name'],s['k'],round(len(s['x'])/SR,1)) for s in S]); y,log=play(single+taksim,seed=6); print('in step',np.round(np.sort(log)[:12],2),len(log)); o=finish(y,'/tmp/td/w1'); print(len(o)/SR,'s rms',20*np.log10(o.std()))

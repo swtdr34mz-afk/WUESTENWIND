@@ -1,7 +1,9 @@
 # HANDOFF - WÜSTENWIND (ney, all computed, no samples)
 
 ## State (23.12.2026)
-- PARKED for good in this form: the computed ney was rejected (24.12.2026, "sounds terrible"). If taken up again: recorded tones, as in TRAUERKLOSS tools/recorded. Do not merge or release.
+- 24.12.2026: the computed ney was rejected ("sounds terrible"). New way: RECORDED tones moved by a player, `tools/recorded/breath.py`. One example is out, waiting for the verdict. Panel and plugin stay, only the sound core changes. Do not merge or release.
+- Rules from the owner: tone changes like a finger on a hole, quick and precise, as the standard; the air warm, never hissing or splashing. Measured on two private ney references (never in the repo): deep register 59-67, 18-46 ms from tone to tone, the body of the tone drops 4-6 dB meanwhile and the air gets quieter, nearly no vibrato, slow beginnings from below, big hall.
+- Tones: `res/notes`, the ones above key 70 at half speed (= a tube twice as long), overtones and air then sit within a few dB of the references. Only key 64 is a true deep recording: more deep ones would help. Tone and air are two layers (comb over 11 waves), all air is brought to one colour. Check: `trans.py`, `air.py`. Next: C++ after HEILIGS-BLECHLE `dsp/flow.h`.
 - Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 2, SCALE and its own panel. PR with `test` + `hold`: the first Windows version to play.
 - 3 instruments: NEY, LOW NEY, BASS NEY. Presets INIT, CARAVAN (solo), NIGHT DUNES (chords), DEEP WELL (bass). SCALE is off at the start, HIJAZ on D is set.
 - Sister plugins: TRAUERKLOSS (duduk, engine from here), then ZUPFKUCHEN (oud).
