@@ -1,7 +1,7 @@
 # HANDOFF - WÜSTENWIND (ney, all computed, no samples)
 
 ## State (23.12.2026)
-- PARKED: the sound and the series do not convince yet. Winds and strings come first. Do not merge or release; before going on, ask what was missing.
+- PARKED for good in this form: the computed ney was rejected (24.12.2026, "sounds terrible"). If taken up again: recorded tones, as in TRAUERKLOSS tools/recorded. Do not merge or release.
 - Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 2, SCALE and its own panel. PR with `test` + `hold`: the first Windows version to play.
 - 3 instruments: NEY, LOW NEY, BASS NEY. Presets INIT, CARAVAN (solo), NIGHT DUNES (chords), DEEP WELL (bass). SCALE is off at the start, HIJAZ on D is set.
 - Sister plugins: TRAUERKLOSS (duduk, engine from here), then ZUPFKUCHEN (oud).
