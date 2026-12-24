@@ -20,7 +20,7 @@ jobs:
         run: |
           pip install -q pedalboard numpy
           gh run download $FIVE -n WUESTENWIND-Windows -D five; gh run download $LATER -n WUESTENWIND-Windows -D later
-          for d in five later; do (cd $d && unzip -q *.zip && md5sum *.zip); done
+          for d in five later; do (cd $d && python -m zipfile -e *.zip . && md5sum *.zip); done
           for d in five later; do for h in fresh his chromatic; do echo "== $d"; python tools/shipped.py $d/WUESTENWIND-Windows/WUESTENWIND.vst3 $d-$h.npy $h; done; done
           for d in five later; do for h in fresh his; do echo "== $d, live"; timeout 90 python tools/shipped.py $d/WUESTENWIND-Windows/WUESTENWIND.vst3 $d-$h-live.npy $h window || echo "(no window here)"; done; done
           python - <<'P'
