@@ -3,6 +3,7 @@
 import sys, time, threading, numpy as np
 from pedalboard import load_plugin
 import os; path, out, how = os.path.abspath(sys.argv[1]), *sys.argv[2:4]; window = len(sys.argv) > 4; sr, block = 48000, 64
+inner = os.path.join(path, 'Contents', 'x86_64-win', os.path.basename(path)); path = inner if os.path.isfile(inner) else path
 p = load_plugin(path); names = p.parameters; val = lambda: {k: round(float(v.raw_value), 4) for k, v in names.items() if k in ('reed','slide','air','life','vibrato','rate','wood','warm','room','size','volume','mpe','scale','white_keys','maqam','root','instrument')}
 HIS = dict(reed=.87, slide=.23, air=.57, life=.31, wood=.85, vibrato=.65, rate=.62, warm=.28, room=.35, size=.52)
 if how != 'fresh':
