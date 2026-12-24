@@ -42,15 +42,22 @@ def abands(x): S_=np.abs(np.fft.rfft(x*np.hanning(len(x))))**2; f=np.fft.rfftfre
 goal=np.median([abands(s['x'][:,1]) for s in S],0)+np.array([-3,-1,0,0,0,-1.5,-4,-6])   # one and the same warm air for all of them
 for s in S:
     e=np.clip(goal-abands(s['x'][:,1]),-14,10); f=np.linspace(0,SR/2,1025); H=10**(np.interp(np.log2(np.maximum(f,20)),np.log2(AOC),e)/20); h_=np.roll(np.fft.irfft(H,2048),1024)*np.hanning(2048); s['x'][:,1]=fftconvolve(s['x'][:,1],h_,'same')
-FR=np.array([45,90,180,350,700,1400,2800,5600,11200,20000.]); CARPET=np.array([-60,-46,-39,-35.5,-34,-31,-31.5,-39,-54,-80.])+float(os.environ.get('CARPET','0'))
-def rub(n,tone,r):
-    """breath pressed flat along raw cane: dense noise without any pitch of its own, squeezed until it is a carpet, rubbing in the rhythm of the wave"""
+FR=np.array([45,90,180,350,700,1400,2800,5600,11200,20000.]); TOP=np.array([-90,-80,-70,-56,-40.5,-32.5,-32.5,-42,-59,-90.])+float(os.environ.get('TOP','0')); WET=10**(float(os.environ.get('WET','0'))/20)
+def rub(n,tone,r,push):
+    """a breath, not a hiss: warm and damp from the mouth, in lumps that roll by, brighter only while it is pushed; it rubs on the raw cane in the rhythm of the wave. push = dB over time (100 Hz grid already at audio rate)"""
     def shaped(db,m=1024):
         f=np.linspace(0,SR/2,m//2+1); per=db-10*np.log10(FR*.707/(SR/2)); H=10**(np.interp(np.log2(np.maximum(f,20)),np.log2(FR),per)/20); return np.roll(np.fft.irfft(H,m),m//2)*np.hanning(m)
-    w=fftconvolve(r.normal(size=n),shaped(CARPET),'same'); e=np.sqrt(gau(w*w,.004*SR)); w=w*(e.mean()/np.maximum(e,1e-9))**.75
-    low=fftconvolve(tone,firwin(401,900,fs=SR),'same'); low/=np.maximum(np.sqrt(gau(low*low,.02*SR))*1.414,1e-6); gate=1+.45*np.clip(low,-1,1)      # the jet swings in and out of the edge: more air on one side of the wave
-    pores=fftconvolve(r.normal(size=n),firwin(401,[180,1500],pass_zero=False,fs=SR),'same'); pores/=pores.std(); body=fftconvolve(tone,firwin(401,[250,2200],pass_zero=False,fs=SR),'same')
-    return w*gate+ROUGH*pores*body
+    def slow(hz,m=1.): k=int(n/SR*hz)+4; return np.interp(np.arange(n)/SR*hz,np.arange(k),gaussian_filter1d(r.normal(size=k),.6))*1.55*m
+    noise=lambda: r.normal(size=n)
+    # the mouth: three wide hollows (an octave each, so no pitch), the breath wanders from one to the other
+    w=[np.exp(.75*slow(1.7)+.45*slow(4.5)) for _ in range(3)]; W=np.sqrt(w[0]**2+w[1]**2+w[2]**2); mouth=0
+    for g,(lo,hi),lev in zip(w,((230,560),(430,1000),(780,1700)),(-31.,-30.5,-33.5)):
+        z=fftconvolve(noise(),firwin(141,[lo,hi],pass_zero=False,fs=SR),'same'); mouth=mouth+z/z.std()*g/W*1.6*10**(lev/20)
+    damp=np.exp(np.clip(.26*slow(11)+.22*slow(19)+.12*slow(34),-.9,.75))                                # moisture: irregular soft lumps, never a rattle
+    top=fftconvolve(noise(),shaped(TOP),'same'); bright=10**(np.clip(push,-14,5)*.55/20)
+    low=fftconvolve(tone,firwin(401,900,fs=SR),'same'); low/=np.maximum(np.sqrt(gau(low*low,.02*SR))*1.414,1e-6); gate=1+.45*np.clip(low,-1,1)
+    pores=fftconvolve(noise(),firwin(401,[180,1500],pass_zero=False,fs=SR),'same'); pores/=pores.std(); body=fftconvolve(tone,firwin(401,[250,2200],pass_zero=False,fs=SR),'same')
+    return (mouth*damp*WET+top*bright*(.75+.25*damp))*gate+ROUGH*pores*body
 SCALE=[54,55,57,59,60.5,62,64,66,67,69,71,72.5]
 def near(k,up):
     c=[q for q in SCALE if (q>k+.4 if up else q<k-.4)]; return (min(c) if up else max(c))-k if c else (1.5 if up else -1.5)
@@ -159,11 +166,18 @@ def play(P,seed=1,wheel=(0,)*99,vib=1.,tail=4.):
         # his own trembling comes back as a small bend of the finished breath
         shift=np.cumsum(2**(gau(dev,.004*SR)*.6/12)-1); shift-=np.linspace(0,shift[-1],n); mix=cub(mix,np.clip(np.arange(n)+shift,1,n-4))
         # the reed opens with the breath: overtones grow faster than the tone itself
-        D=np.interp(t,tc,dB); Ot=np.interp(t,tc,O+.10*w1); Fm=np.interp(t,tc,F); a=np.clip(D+4,-30,3); tone=mix[:,0]; air=rub(n,tone,r); last=0*tone; y=0*tone
-        for fc,go,sl,st_ in ((480,0,0,0),(850,1.5,.20,3),(1300,2,.30,1),(2600,3,.50,-8),(3900,3,.70,-11),(30000,2,.80,-24)):
+        D=np.interp(t,tc,dB); Ot=np.interp(t,tc,O+.10*w1); Fm=np.interp(t,tc,F); a=np.clip(D+4,-30,3); tone=mix[:,0];  last=0*tone; y=0*tone
+        for fc,go,sl,st_ in ((480,0,0,0),(850,1.5,.20,3),(1300,2,.30,1),(2600,3,.50,-9),(3900,2,.75,-16),(30000,2,.85,-28)):
             cur_=fftconvolve(tone,firwin(301,fc,fs=SR),'same') if fc<20000 else tone; y+=(cur_-last)*10**((D+sl*a+go*Ot+st_+(0 if go==0 else Fm))/20); last=cur_
         # the air has a life of its own: it is there before the tone, stays after it and never stands still
-        w3=np.interp(tc,np.arange(0,L+1,.09),r.normal(size=len(np.arange(0,L+1,.09)))); w3=gau(w3,.05*SR/h); early=np.maximum(dB,-30+6*w3*.2-46*np.clip((tc-L)/rel,0,1)-55*(1-smo(tc/.26))); A=(.55*early+.45*dB+1.1*w3+1.5*O)*1+.45*F+AIRDB
+        w3=np.interp(tc,np.arange(0,L+2,.42),r.normal(size=len(np.arange(0,L+2,.42)))); w3=gau(w3,.10*SR/h); w4=np.interp(tc,np.arange(0,L+2,.15),r.normal(size=len(np.arange(0,L+2,.15)))); w4=gau(w4,.045*SR/h)
+        push=np.full(len(tc),-8.)                                    # what is left of the air while the tone simply stands
+        for i,q in enumerate(p):
+            u=np.clip(tc-st[i],0,99); first=i==0; big=r.uniform(8,12.5) if first else r.choice([r.uniform(0,2.5),r.uniform(3,7.5)],p=[.55,.45]); push+=np.where(tc>=st[i],big*smo(u/r.uniform(.09,.17))*np.exp(-np.clip(u-r.uniform(.05,.20),0,99)/r.uniform(.28,.75)),0)
+            x=st[i]+r.uniform(1.1,1.9)
+            while x<st[i]+d[i]-.25: G=r.uniform(3,8); W_=r.uniform(.22,.55); push+=G*np.exp(-((tc-x)/W_)**2); x+=r.uniform(.8,1.9)      # he leans into it again
+        push+=3.0*w3+1.5*w4; push=np.clip(push,-17,5.5); out_=np.clip(tc-L,0,9); push+=np.where(tc>L,r.uniform(1,5)*smo(out_/.06)*np.exp(-out_/.16),0)
+        air=rub(n,tone,r,np.interp(t,tc,push)); early=np.maximum(dB,-24-55*(1-smo(tc/.16))-44*np.clip((tc-L-.03)/rel,0,1)); A=.45*early+.55*dB+push+1.0*O+.45*F+AIRDB
         y+=air*10**(np.interp(t,tc,A)/20)
         y[-480:]*=np.linspace(1,0,480); y[:480]*=np.linspace(0,1,480); p0=int(at*SR); out[p0:p0+n]+=y; at+=L
     play.soul=soul; return out[:int((at+tail)*SR)],np.array(log)
