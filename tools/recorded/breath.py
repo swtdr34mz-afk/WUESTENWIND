@@ -51,12 +51,47 @@ def rub(n,tone,r):
     low=fftconvolve(tone,firwin(401,900,fs=SR),'same'); low/=np.maximum(np.sqrt(gau(low*low,.02*SR))*1.414,1e-6); gate=1+.45*np.clip(low,-1,1)      # the jet swings in and out of the edge: more air on one side of the wave
     pores=fftconvolve(r.normal(size=n),firwin(401,[180,1500],pass_zero=False,fs=SR),'same'); pores/=pores.std(); body=fftconvolve(tone,firwin(401,[250,2200],pass_zero=False,fs=SR),'same')
     return w*gate+ROUGH*pores*body
-def play(P,seed=1,vib=1.,tail=4.):
+SCALE=[54,55,57,59,60.5,62,64,66,67,69,71,72.5]
+def near(k,up):
+    c=[q for q in SCALE if (q>k+.4 if up else q<k-.4)]; return (min(c) if up else max(c))-k if c else (1.5 if up else -1.5)
+class Soul:
+    """what a ney player does without being asked. Knows only what the plugin knows live: key down, key up, the wheel (0 to 1). Never twice the same, never far from the tone."""
+    def __init__(s,r): s.r=r; s.last=None; s.lastend=None; s.calm=0; s.log=[]
+    def u(s,a,b): return s.r.uniform(a,b)
+    def pick(s,names,p,last):
+        p=np.array(p,float); p[[i for i,n in enumerate(names) if n==last and n!='plain']]*=.25; return s.r.choice(names,p=p/p.sum())
+    def begin(s,tc,x,k,w,bound):
+        r=s.r; q=np.clip(tc-x,0,99); on=tc>=x; kind=s.pick(['below','above','flick','plain'],[.42,.12,.05+.20*w,.50-.25*w] if not bound else [.22+.1*w,.10,.05+.22*w,.62-.3*w],s.last)
+        if kind=='below': d=-s.u(.35,.85)*(1+.7*w)*(.6 if bound else 1); T=s.u(.030,.095)*(1+.4*w); e=d*np.exp(-(q/T)**1.4)
+        elif kind=='above': d=s.u(.25,.55)*(1+.5*w); e=d*np.exp(-(q/s.u(.03,.06))**1.4)
+        elif kind=='flick': T=s.u(.045,.075); e=near(k,True)*(1-smo((q-T)/.018))
+        else: e=-s.u(.05,.18)*np.exp(-q/.05)
+        if bound and kind!='flick': e=e*smo(q/.016)
+        s.last=kind; s.log.append((x,'on '+kind)); return np.where(on,e,0)
+    def hold(s,tc,x,d,k,w):
+        """the tone tries to break out: short bumps, a finger that brushes a hole, a slow sag"""
+        K=np.zeros(len(tc)); F=np.zeros(len(tc)); at=x+s.u(.30,.95)*(1-.35*w)+(s.u(1.2,2.4) if s.r.random()<.32*(1-w)**2 else 0); last=None      # some tones simply stand still for a while
+        while at<x+d:                                                     # drawn one after the other while the key is down, cut when it goes up
+            W=w(at) if callable(w) else w; kind=s.pick(['up','down','brush','sag'],[.42,.24,.07+.30*W,.20],last); last=kind
+            if kind in('up','down'): T=s.u(.050,.150); A=s.u(.20,.48)*(1+1.25*W)*(1 if kind=='up' else -1); z=np.clip((tc-at)/T,0,1); K+=A*np.sin(np.pi*z**s.u(.7,1.35))**2; T_=T
+            elif kind=='brush': T_=s.u(.040,.070); up=s.r.random()<.75; h_=near(k,up); g=smo((tc-at)/.016)*(1-smo((tc-at-T_)/.018)); K+=h_*g; F-=2.5*(np.exp(-((tc-at-.008)/.014)**2)+np.exp(-((tc-at-T_-.009)/.014)**2))
+            else: T_=s.u(.22,.48); K-=s.u(.18,.36)*(1+.6*W)*np.sin(np.pi*np.clip((tc-at)/T_,0,1))**2
+            s.log.append((at,kind)); at+=T_+s.u(.30,1.9)*(1-.62*W)+(s.u(.05,.16) if s.r.random()<.22+.2*W else .18)
+        gate=1-smo((tc-x-d)/.03); return K*gate,F*gate
+    def end(s,tc,x,k,w):
+        """the key goes up: the breath falls, the tone tips over into the next one below or above. Or it just stops."""
+        q=np.clip(tc-x,0,99); kind=s.pick(['fall','rise','flip','plain'],[.34+.12*w,.17+.06*w,.09+.10*w,.40-.32*w],s.lastend); s.lastend=kind; s.log.append((x,'off '+kind)); T=s.u(.10,.20)
+        if kind=='fall': e=near(k,False)*s.u(.40,.95)*(1+.40*w)*smo((q-s.u(.0,.035))/T)
+        elif kind=='rise': e=near(k,True)*s.u(.40,.95)*(1+.20*w)*smo((q-s.u(.01,.05))/(T*.8))
+        elif kind=='flip': e=near(k,True)*s.u(.6,1)*np.sin(np.pi*np.clip(q/s.u(.09,.13),0,1))**2-s.u(.5,1.2)*smo((q-.11)/.16)
+        else: e=-s.u(.08,.25)*smo(q/.2)
+        return e,kind
+def play(P,seed=1,wheel=(0,)*99,vib=1.,tail=4.):
     """P: phrases = lists of (seconds, key, strength, how, graces); pauses are (seconds,). how: s = slides in with the lips, t = tongue, u = from below, v = wide vibrato"""
-    r=np.random.default_rng(seed); T=sum(sum(n[0] for n in p) if isinstance(p,list) else p[0] for p in P)*1.12+tail+1; out=np.zeros(int(T*SR)); at=.35; used=[]; log=[]
+    r=np.random.default_rng(seed); T=sum(sum(n[0] for n in p) if isinstance(p,list) else p[0] for p in P)*1.12+tail+1; out=np.zeros(int(T*SR)); at=.35; used=[]; log=[]; soul=Soul(np.random.default_rng(seed+77)); ip=-1
     for p in P:
         if not isinstance(p,list): at+=p[0]*(1+r.uniform(-.06,.1)); continue
-        d=[n[0]*(1+r.uniform(-.045,.06)) for n in p]; d[-1]*=1.05; L=sum(d); rel=.42; n=int((L+rel)*SR); t=np.arange(n)/SR; h=8; tc=t[::h]
+        ip+=1; w_=wheel[ip]; d=[n[0]*(1+r.uniform(-.045,.06)) for n in p]; L=sum(d); rel=.42; n=int((L+rel)*SR); t=np.arange(n)/SR; h=8; tc=t[::h]
         K=np.full(len(tc),float(p[0][1])); dB=np.zeros(len(tc)); F=np.zeros(len(tc)); st=np.cumsum([0]+d[:-1]); cur=p[0][1]; strike=[]
         # pitch: finger by finger, never a staircase of equal steps
         for i,q in enumerate(p):
@@ -76,9 +111,10 @@ def play(P,seed=1,vib=1.,tail=4.):
                 if j<len(seq)-1: x+=r.uniform(.065,.105)
             if 't' in how and len(gr)==0 and i and q[1]==p[i-1][1]: dB-=r.uniform(10,15)*np.exp(-((tc-a)/.024)**2)
         # strength: a long arch over the phrase, a smaller one over every long tone
-        arch=np.interp(tc,np.r_[0,[st[i]+d[i]*.45 for i in range(len(p))],L],np.r_[p[0][2]-.10,[q[2] for q in p],p[-1][2]-.22]); arch=gau(arch,.09*SR/h)
+        arch=np.zeros(len(tc)); O=np.zeros(len(tc)); V=np.zeros(len(tc))
         for i,q in enumerate(p):
-            if d[i]>.9: u=(tc-st[i])/d[i]; pk=r.uniform(.45,.65); arch+=.13*np.where((u>0)&(u<1),np.where(u<pk,smo(u/pk),smo((1-u)/(1-pk))),0)-.05*smo((tc-st[i])/.1)*(1-smo((tc-st[i]-d[i]+.1)/.1))
+            u=tc-st[i]; inside=(u>=0)&((u<d[i])|(i==len(p)-1)); up=r.uniform(.9,1.6); arch+=np.where(inside,q[2]-.05+.14*smo(u/up)-.10*smo((u-up)/3.5),0); O+=np.where(inside,smo((u-.35)/up)*(1-.5*smo((u-up-.4)/3)),0)*(1.1 if q[2]>.8 else .7)
+        arch[0]=arch[1]; arch=gau(arch,.022*SR/h); O=gau(O,.03*SR/h)
         w1=np.interp(tc,np.arange(0,L+1,.17),r.normal(size=len(np.arange(0,L+1,.17)))); w2=np.interp(tc,np.arange(0,L+1,.055),r.normal(size=len(np.arange(0,L+1,.055)))); w1=gau(w1,.05*SR/h); w2=gau(w2,.015*SR/h)
         V=np.zeros(len(tc)); O=np.zeros(len(tc))
         for i,q in enumerate(p):
@@ -88,13 +124,13 @@ def play(P,seed=1,vib=1.,tail=4.):
         for i,q in enumerate(p):
             if d[i]>.8:
                 wide='v' in (q[3] if len(q)>3 else ''); on=r.uniform(.28,.42)*min(d[i],2.4); V+=smo((tc-st[i]-on*1.25)/(.40*d[i]))*(1-smo((tc-st[i]-d[i]+.14)/.14))*(1.5 if wide else .8)
-        f=4.6+.8*w1; ph=2*np.pi*np.cumsum(f)*h/SR; vb=V*vib*(np.sin(ph)+.18*np.sin(2*ph+.7))*(1+.25*w1)
-        K+=.11*vb+.050*w1+.030*w2
-        if 'u' in (p[0][3] if len(p[0])>3 else ''): K-=r.uniform(.5,.8)*np.exp(-(tc/.085)**1.5)
-        else: K-=r.uniform(.15,.35)*np.exp(-tc/.05)
-        K-=r.uniform(.4,.9)*smo((tc-L+.15)/.45)
+        f=4.6+.9*w_+.8*w1; ph=2*np.pi*np.cumsum(f)*h/SR; vb=V*vib*(np.sin(ph)+.18*np.sin(2*ph+.7))*(1+.25*w1)
+        K+=(.11+.20*w_)*vb+.050*w1+.030*w2
+        for i,q in enumerate(p):
+            K+=soul.begin(tc,st[i],q[1],w_,i>0)*(1 if i==len(p)-1 else 1-smo((tc-st[i+1])/.02)); hk,hf=soul.hold(tc,st[i],d[i],q[1],w_); K+=hk; F+=hf
+        ek,ekind=soul.end(tc,L,p[-1][1],w_); K+=ek
         dB+=-17*(1-np.clip(arch,0,1.05))+.55*vb+.85*w1+.55*w2
-        on=np.interp(tc,np.array([0,.02,.04,.06,.08,.10,.13,.17,.24])*2.4,[-50,-26,-15,-10,-7.5,-5.5,-3.5,-1.8,0]); en=-46*np.clip((tc-L+.02)/(rel),0,1)**1.35; dB+=on+en
+        on=np.interp(tc,np.array([0,.02,.04,.06,.08,.10,.13,.17,.24])*2.4,[-50,-26,-15,-10,-7.5,-5.5,-3.5,-1.8,0]); q_=np.clip(tc-L,0,9); en=-(10 if ekind!='plain' else 20)*smo(q_/.17)-44*np.clip((q_-.10)/(rel-.10),0,1)**1.3; dB+=on+en
         # recordings: one for every tone that is held; quick ones stay in the breath that is already sounding
         heads=[(0,p[0][1],d[0])]+[(st[i],q[1],d[i]) for i,q in enumerate(p) if i and d[i]>.16]; mix=np.zeros((n,2)); Kf=np.interp(t,tc,K); dev=np.zeros(n)
         for i,(a,k,dd) in enumerate(heads):
@@ -130,15 +166,17 @@ def play(P,seed=1,vib=1.,tail=4.):
         w3=np.interp(tc,np.arange(0,L+1,.09),r.normal(size=len(np.arange(0,L+1,.09)))); w3=gau(w3,.05*SR/h); early=np.maximum(dB,-30+6*w3*.2-46*np.clip((tc-L)/rel,0,1)-55*(1-smo(tc/.26))); A=(.55*early+.45*dB+1.1*w3+1.5*O)*1+.45*F+AIRDB
         y+=air*10**(np.interp(t,tc,A)/20)
         y[-480:]*=np.linspace(1,0,480); p0=int(at*SR); out[p0:p0+n]+=y; at+=L
-    return out[:int((at+tail)*SR)],np.array(log)
+    play.soul=soul; return out[:int((at+tail)*SR)],np.array(log)
 def finish(y,name,mix=.20,size=.50,stage=.14,db=-3):
     from scipy.signal import butter,sosfilt
     y=sosfilt(butter(2,90,'high',fs=SR,output='sos'),y); y=y/np.abs(y).max()*.4; l=y.astype(np.float32).copy(); r=l.copy(); q=C.CDLL('/tmp/td/room.so').room; F=C.POINTER(C.c_float); q(l.ctypes.data_as(F),r.ctypes.data_as(F),len(l),C.c_float(mix),C.c_float(size),C.c_float(stage)); o=np.stack([l,r],1); o*=10**(db/20)/np.abs(o).max()
     from scipy.io import wavfile; wavfile.write(name+'.wav',SR,(o*32767).astype('i2')); subprocess.run(['ffmpeg','-y','-v','quiet','-i',name+'.wav','-b:a','256k',name+'.mp3']); return o
 B=60.5      # the quarter tone of Bayati on B
-single=[[(.45,59,.45),(3.0,62,.78)],(.8,),[(.35,60,.45),(3.2,64,.88)],(1.2,)]
-taksim=[[(.55,59,.45),(5.2,64,.86),(.40,66,.86),(.45,64,.76),(.55,62,.70),(1.6,B,.64),(.40,62,.66),(.35,B,.60),(3.2,59,.56)],(1.0,),
- [(.40,62,.55),(2.4,64,.82,'s'),(.45,66,.88),(2.2,67,.96,'',(66,)),(.35,66,.86),(.35,67,.86),(.50,66,.80),(1.5,64,.74),(.45,62,.68),(.50,64,.70),(2.6,62,.68,'s',(64,))],(.9,),
- [(.40,59,.45),(1.5,62,.76,'s'),(.45,64,.78),(.50,62,.70),(1.8,B,.66,'',(62,)),(.40,59,.58),(.45,57.8,.55),(4.6,59,.54,'s')]]
+# plain keys, as on a keyboard: (seconds, key, velocity). No ornament is written down here.
+single=[[(2.6,62,.78)],(.55,),[(2.8,64,.86)],(.55,),[(2.6,59,.70)],(1.1,)]
+tune=[[(2.2,64,.80),(.45,66,.86),(.45,64,.78),(.55,62,.72),(2.3,B,.68)],(.55,),[(.5,62,.70),(.5,64,.78),(2.4,67,.94),(.45,66,.84),(.5,64,.76),(1.6,62,.70)],(.55,),[(.5,64,.74),(.5,62,.70),(.6,B,.66),(3.0,59,.62)],(1.1,)]
+P=single+tune+tune; W=[0,0,0]+[0]*3+[.6,.8,1.]
 if __name__=='__main__':
-    print([(s['name'],s['k'],round(len(s['x'])/SR,1)) for s in S]); y,log=play(single+taksim,seed=6); print('in step',np.round(np.sort(log)[:12],2),len(log)); o=finish(y,'/tmp/td/w1'); print(len(o)/SR,'s rms',20*np.log10(o.std()))
+    y,log=play(P,seed=int(os.environ.get('SEED','6')),wheel=W); print('in step',np.round(np.sort(log)[:8],2),len(log)); o=finish(y,'/tmp/td/w1'); print(len(o)/SR,'s rms',20*np.log10(o.std()))
+    from collections import Counter
+    t0=.35; print(Counter(k for _,k in play.soul.log))
