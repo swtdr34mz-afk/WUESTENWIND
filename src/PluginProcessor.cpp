@@ -38,7 +38,7 @@ bool WuestenwindProcessor::isBusesLayoutSupported(const BusesLayout &l) const { 
 void WuestenwindProcessor::prepareToPlay(double sr, int block)
 {
     solo = al::Players(); group = al::Players();
-    solo.prepare((float)sr); group.prepare((float)sr); solo.s.mono = true; group.s.mono = false;
+    solo.prepare((float)sr, &tones48->bank); group.prepare((float)sr, &tones48->bank); solo.s.mono = true; group.s.mono = false;
     solo.s.volume = group.s.volume = .72f;
     nheld = 0; soloNote = -1; pedal = false; for (auto &t : tone) t = { false, 0, 0, -1 }; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false);
     cc2 = cc11 = 1; wheel = press1 = 0; ease = 1; untilControls = 0; vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
@@ -49,7 +49,13 @@ void WuestenwindProcessor::controls()
 {
     auto g = [](float &a, float b) { a += (b - a) * .10f; };
     const float target = juce::jlimit(0.f, 1.f, cc2 * cc11); g(exprNow, target);
-    for (auto *q : { &solo, &group }) { auto &s = q->s; g(s.air, value(AIR)); g(s.life, value(LIFE)); g(s.vib, juce::jmin(1.2f, value(VIB) + wheel * .7f)); g(s.vibHz, value(RATE)); s.slide = value(SLIDE); s.inhale = value(INHALE); g(s.warm, value(WARM)); g(s.room, value(ROOM)); g(s.size, value(SIZE)); q->expr = exprNow; q->push = press1; q->mpe = value(MPE) > .5f; }
+    tellScale(); for (auto *q : { &solo, &group }) { auto &s = q->s; g(s.air, value(AIR)); g(s.life, value(LIFE)); g(s.vib, value(VIB)); g(q->wheel, wheel); g(s.vibHz, value(RATE)); s.slide = value(SLIDE); g(s.wood, value(WOOD)); g(s.warm, value(WARM)); g(s.room, value(ROOM)); g(s.size, value(SIZE)); q->expr = exprNow; q->pushKey = press1; q->mpe = value(MPE) > .5f; }
+}
+/* which neighbours a finger may brush: the tones of the scale; without one the player goes by what was just played */
+void WuestenwindProcessor::tellScale()
+{
+    const bool on = value(SCALE) > .5f; const auto &sc = maqam::SCALES[juce::jlimit(0, maqam::NSCALES - 1, juce::roundToInt(value(MAQAM)))]; const float root = value(ROOT);
+    for (auto *q : { &solo, &group }) { q->nSteps = on ? 7 : 0; for (int i = 0; i < 7; i++) q->steps[i] = std::fmod(root + (sc.c[i] + sc.root) * .01f + 12.f, 12.f); }
 }
 /* another instrument: before the block's notes, so that the first one already belongs to it */
 void WuestenwindProcessor::choose() { const int in = juce::roundToInt(value(INST)); const bool poly = value(MODE) > .5f; if (in != instNow || poly != polyNow) { silence(); instNow = in; polyNow = poly; } }

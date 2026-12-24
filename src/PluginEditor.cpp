@@ -13,7 +13,7 @@ using namespace ww_ui; using namespace wwp; using juce::Colour;
 namespace {
 const Colour AMBER(0xffffb347), INK(0xffffd691);      /* one light for everything that shines: embers */
 constexpr int YK = 818, FRAMES = 96, KNOB = 140;
-constexpr int rowK[10] = { SLIDE, AIR, LIFE, INHALE, VIB, RATE, WARM, ROOM, SIZE, VOL };
+constexpr int rowK[10] = { SLIDE, AIR, LIFE, WOOD, VIB, RATE, WARM, ROOM, SIZE, VOL };
 int col(int i) { return juce::roundToInt(50 + 1400.0 / 12 * (i + 0.5)); }
 const juce::Rectangle<int> WINDOW(50, 44, 1400, 576), DISPLAY(1139, 641, 302, 32), PREV(1139, 641, 34, 32), NEXT(1407, 641, 34, 32), SAVE(1357, 641, 50, 32), NAME(1173, 641, 184, 32);
 /* a square picture made for the screen's pixels, put exactly on them (while the window is being resized it only stretches) */

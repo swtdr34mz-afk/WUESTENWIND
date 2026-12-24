@@ -49,7 +49,7 @@ def knob(x,y,v=0,par=None):
     e.rotation_euler[2]=math.radians(135-270*v); return e
 # ---- the layout (panel units), shared with src/PluginEditor.cpp
 YK=818; PX=lambda i:round(50+1400/12*(i+.5))
-KN_=[('SLIDE',1),('AIR',2),('LIFE',3),('INHALE',4),('VIBRATO',5),('RATE',6),('WARM',7),('ROOM',8),('SIZE',9),('VOLUME',10)]
+KN_=[('SLIDE',1),('AIR',2),('LIFE',3),('WOOD',4),('VIBRATO',5),('RATE',6),('WARM',7),('ROOM',8),('SIZE',9),('VOLUME',10)]
 PEARLS=[(PX(0)-28,790),(PX(0)-28,846),(PX(11),818),(372,657),(1070,657)]      # SOLO, POLY, MPE, SCALE, WHITE KEYS
 def ticks(x,y,n=11,m=silver):
     for k in range(n):
