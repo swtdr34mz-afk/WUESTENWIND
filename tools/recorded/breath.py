@@ -165,7 +165,7 @@ def play(P,seed=1,wheel=(0,)*99,vib=1.,tail=4.):
         # the air has a life of its own: it is there before the tone, stays after it and never stands still
         w3=np.interp(tc,np.arange(0,L+1,.09),r.normal(size=len(np.arange(0,L+1,.09)))); w3=gau(w3,.05*SR/h); early=np.maximum(dB,-30+6*w3*.2-46*np.clip((tc-L)/rel,0,1)-55*(1-smo(tc/.26))); A=(.55*early+.45*dB+1.1*w3+1.5*O)*1+.45*F+AIRDB
         y+=air*10**(np.interp(t,tc,A)/20)
-        y[-480:]*=np.linspace(1,0,480); p0=int(at*SR); out[p0:p0+n]+=y; at+=L
+        y[-480:]*=np.linspace(1,0,480); y[:480]*=np.linspace(0,1,480); p0=int(at*SR); out[p0:p0+n]+=y; at+=L
     play.soul=soul; return out[:int((at+tail)*SR)],np.array(log)
 def finish(y,name,mix=.20,size=.50,stage=.14,db=-3):
     from scipy.signal import butter,sosfilt
