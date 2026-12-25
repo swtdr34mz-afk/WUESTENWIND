@@ -14,7 +14,7 @@ namespace {
 const Colour AMBER(0xffff9a2e), INK(0xffffd27a), BURNT(0xff1c0b04);      /* one light for everything that shines: embers; what is not lit is burnt into the wood */
 constexpr int rowK[11] = { REED, SLIDE, AIR, LIFE, WOOD, VIB, RATE, WARM, ROOM, SIZE, VOL };
 const juce::Rectangle<int> DISPLAY(1160, 15, 306, 38), PREV(1162, 15, 44, 38), NEXT(1354, 15, 44, 38), SAVE(1398, 15, 62, 38), NAME(1206, 15, 148, 38);
-constexpr float DX = DISC[0], DY = DISC[1], RSTONE = DISC[3], RNAME = DISC[4], RGLASS = DISC[5], SQUASH = .974f, COAL_X[3] = { 806, 906, 1062 }, COAL_Y = 34;
+constexpr float DX = DISC[0], DY = DISC[1], RSTONE = DISC[3], RNAME = DISC[4], RGLASS = DISC[5], SQUASH = .974f, COAL_X[4] = { 735, 831, 983, 1076 }, COAL_Y = 34;
 /* a picture made for the screen's pixels, put exactly on them (while the window is being resized it only stretches) */
 void exact(juce::Graphics &g, const juce::Image &im, juce::Point<float> at, float size, float opacity)
 {
@@ -194,15 +194,15 @@ void Desert::light(int i, float to, float dt, float up, float down)
 }
 void Desert::step(float dt)
 {
-    const int inst = juce::roundToInt(panel.proc.value(INST));
+    const int inst = juce::roundToInt(panel.proc.value(INST)); const bool all = panel.proc.value(SPLIT) > .5f;      /* SPLIT: all three lie in the sun */
     for (int i = 0; i < 3; i++) {      /* the ney that is played lies in the sun, its holes glimmer; the other two in the shade */
-        const float br = panel.proc.breathOf(i), to = i == inst ? 0.0f : i == hover ? 0.08f : 0.26f; dim[i] = dim[i] < 0 ? to : dim[i] + (to - dim[i]) * juce::jmin(1.0f, dt * 7); if (std::abs(dim[i] - to) < 0.003f) dim[i] = to; if (std::abs(dim[i] - dimShown[i]) > 0.006f || (dim[i] == to && dimShown[i] != to)) { dimShown[i] = dim[i]; repaint(at[i]); }
+        const float br = panel.proc.breathOf(i), to = i == inst || all ? 0.0f : i == hover ? 0.08f : 0.26f; dim[i] = dim[i] < 0 ? to : dim[i] + (to - dim[i]) * juce::jmin(1.0f, dt * 7); if (std::abs(dim[i] - to) < 0.003f) dim[i] = to; if (std::abs(dim[i] - dimShown[i]) > 0.006f || (dim[i] == to && dimShown[i] != to)) { dimShown[i] = dim[i]; repaint(at[i]); }
         bool open[6]; holes(i, panel.proc.fingered(i), open); bool shut = panel.proc.fingered(i) >= 0; for (bool o : open) shut = shut && !o;      /* all holes covered, the lowest tones: they glow dark red under the fingers, so every tone shows */
-        for (int k = 0; k < 6; k++) light(i * 6 + k, (open[k] || shut) && br > 0.004f ? (shut ? 0.42f : juce::jmin(1.0f, 0.34f + 0.85f * br)) * juce::jmin(1.0f, br * 12) : i == inst ? 0.12f : 0.0f, dt, 24, 7); }
+        for (int k = 0; k < 6; k++) light(i * 6 + k, (open[k] || shut) && br > 0.004f ? (shut ? 0.42f : juce::jmin(1.0f, 0.34f + 0.85f * br)) * juce::jmin(1.0f, br * 12) : i == inst || all ? 0.12f : 0.0f, dt, 24, 7); }
     const auto &sc = maqam::SCALES[juce::roundToInt(panel.proc.value(MAQAM))]; const int root = juce::roundToInt(panel.proc.value(ROOT)); const bool on = panel.proc.value(SCALE) > .5f; const uint32_t now = panel.proc.sounding(); uint32_t in = 0;
     for (float c : sc.c) in |= 1u << (((juce::roundToInt(((float)root * 100 + sc.root + c) / 50)) % 24 + 24) % 24);
     for (int i = 0; i < 24; i++) light(STONES + i, (now >> i & 1) ? 1.0f : (in >> i & 1) ? (on ? (i == 2 * root ? 0.66f : 0.42f) : 0.14f) : 0.0f, dt, 22, 6);
-    for (int i = 0; i < 3; i++) light(COALS + i, panel.coals[i]->on() ? 1.0f : 0.0f, dt, 16, 16);
+    for (int i = 0; i < 4; i++) light(COALS + i, panel.coals[i]->on() ? 1.0f : 0.0f, dt, 16, 16);
     const int d = root + 16 * juce::roundToInt(panel.proc.value(MAQAM)) + (on ? 4096 : 0) + (panel.proc.value(WHITE) > .5f ? 8192 : 0); if (d != seenDisc) { seenDisc = d; repaint(juce::Rectangle<float>(170, 170).withCentre({ DX, DY }).getSmallestIntegerContainer()); }
 }
 void Desert::paint(juce::Graphics &g)
@@ -259,10 +259,10 @@ Panel::Panel(WuestenwindProcessor &p) : proc(p), window(*this)
     setSize(W, H); setOpaque(true);
     { const auto m = pics::data("KufamMedium_ttf"); face = juce::Typeface::createSystemTypefaceFor(m.getData(), m.getSize()); }
     window.load(); window.setBounds(0, 0, W, 690); addAndMakeVisible(window);
-    auto coal = [&](int pr, juce::Rectangle<int> r) { addAndMakeVisible(coals.add(new Coal(*this, pr, r))); }; coal(SCALE, { 791, 19, 92, 30 }); coal(WHITE, { 891, 19, 148, 30 }); coal(MPE, { 1047, 19, 72, 30 });
+    auto coal = [&](int pr, juce::Rectangle<int> r) { addAndMakeVisible(coals.add(new Coal(*this, pr, r))); }; coal(SCALE, { 720, 19, 88, 30 }); coal(WHITE, { 816, 19, 144, 30 }); coal(SPLIT, { 968, 19, 86, 30 }); coal(MPE, { 1061, 19, 70, 30 });
     for (int i = 0; i < 11; i++) { auto *c = controls.add(new Control(*this, i, rowK[i])); c->setBounds(juce::roundToInt(KNOB_X[i]) - Control::SIDE / 2, (int)KNOB_Y - Control::SIDE / 2, Control::SIDE, Control::SIDE); addAndMakeVisible(c); }
     air.setBounds(0, 0, W, H); addAndMakeVisible(air);
-    help.withZoom().withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(324, 20, 28, 28); addAndMakeVisible(help); kofi.setBounds(360, 20, 28, 28); addAndMakeVisible(kofi);
+    help.withZoom().withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(316, 20, 28, 28); addAndMakeVisible(help); kofi.setBounds(352, 20, 28, 28); addAndMakeVisible(kofi);
     entry.setBounds(NAME.reduced(2, 4)); entry.setFont(font(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff1a0c05)); entry.setColour(juce::TextEditor::outlineColourId, AMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, AMBER); entry.setColour(juce::TextEditor::textColourId, INK); entry.setColour(juce::TextEditor::highlightColourId, AMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     entry.onReturnKey = [this] { done(true); }; entry.onEscapeKey = [this] { done(false); }; addChildComponent(entry);
@@ -306,7 +306,7 @@ void Panel::paint(juce::Graphics &g)
     air.began = juce::Time::getMillisecondCounterHiRes();
     if (back.isValid()) exact(g, back, {}, W, 1); else g.fillAll(Colour(0xff2a1408));
     g.setOpacity(1); air.drawSand(g);
-    for (int i = 0; i < 3; i++) { auto &l = window.lamp[Desert::COALS + i]; l.draw(g, l.shown); }
+    for (int i = 0; i < 4; i++) { auto &l = window.lamp[Desert::COALS + i]; l.draw(g, l.shown); }
     if (!g.getClipBounds().intersects(DISPLAY)) return;
     hotText(g, shown >= 0 ? juce::String(DEF[shown].name) + "   " + shownAs(shown, proc.value(shown)) : note.isNotEmpty() ? note : soundName(), NAME.toFloat().reduced(4, 0), 24, 0.06f, 1);
     auto arrow = [&](juce::Rectangle<int> b, float d) { const auto c = b.getCentre().toFloat(); juce::Path p; p.addTriangle(c.x - d * 5, c.y - 7, c.x - d * 5, c.y + 7, c.x + d * 7, c.y); g.setColour(Colour(0xffff5205).withAlpha(.042f)); for (float w = 1.5f; w < 17; w += 1.5f) g.strokePath(p, juce::PathStrokeType(w, juce::PathStrokeType::curved)); g.setColour(INK); g.fillPath(p); };
@@ -316,6 +316,7 @@ void Panel::show(int p) { shown = p; repaint(DISPLAY.expanded(2)); }
 void Panel::say(const juce::String &t, double ms) { note = t; noteEnd = juce::Time::getMillisecondCounterHiRes() + ms; repaint(DISPLAY.expanded(2)); }
 void Panel::choose(int i)
 {
+    if (auto *q = proc.param(SPLIT); q->getValue() > .5f) { swtd::gestureTouch(this, q); q->setValueNotifyingHost(0); }      /* one ney alone */
     auto *p = proc.param(INST); swtd::gestureTouch(this, p); p->setValueNotifyingHost(p->convertTo0to1((float)i)); say(instName(i));
 }
 /* the row: the built-in sounds, then the player's own */

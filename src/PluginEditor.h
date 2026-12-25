@@ -63,7 +63,7 @@ public:
     float glow(int ney, int hole) const { return lamp[ney * 6 + hole].v; }
     float stone(int i) const { return lamp[18 + i].v; }
     static void holes(int ney, int key, bool open[6]);
-    enum { STONES = 18, COALS = 42, LAMPS = 45 };
+    enum { STONES = 18, COALS = 42, LAMPS = 46 };
     struct Lamp { juce::Image ember, fire; juce::Rectangle<float> box; float v = 0, shown = 0; void draw(juce::Graphics &, float level) const; } lamp[LAMPS];
 private:
     void menu();

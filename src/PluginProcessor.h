@@ -8,13 +8,13 @@
 #include "SwtdMidiLearn.h"
 
 namespace wwp {
-enum Param { INST, REED, AIR, LIFE, VIB, RATE, SLIDE, WOOD, WARM, ROOM, SIZE, VOL, MPE, SCALE, WHITE, MAQAM, ROOT, NPARAM };
-inline bool isSwitch(int p) { return p == MPE || p == SCALE || p == WHITE; }
+enum Param { INST, REED, AIR, LIFE, VIB, RATE, SLIDE, WOOD, WARM, ROOM, SIZE, VOL, MPE, SCALE, WHITE, MAQAM, ROOT, SPLIT, NPARAM };
+inline bool isSwitch(int p) { return p == MPE || p == SCALE || p == WHITE || p == SPLIT; }
 enum { NINSTR = ww::alive::NA };
 inline const char *instName(int i) { return ww::alive::NAME[i]; }
 inline const char *noteName(int pc) { static const char *const N[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }; return N[((pc % 12) + 12) % 12]; }
 juce::String shownAs(int param, float value);
-inline bool ofTheSound(int p) { return p < VOL; }        /* the scale and its root belong to the piece, not to the sound */
+inline bool ofTheSound(int p) { return p < VOL || p == SPLIT; }        /* the scale and its root belong to the piece, not to the sound */
 struct Def { const char *id, *name; float lo, hi, def; const char *unit; };
 /* the start values = INIT = the owner's own setting, read from his picture (25.12.2026) */
 inline const Def DEF[NPARAM] = {
@@ -22,11 +22,13 @@ inline const Def DEF[NPARAM] = {
     { "air", "AIR", 0, 1, .57f, "" }, { "life", "LIFE", 0, 1, .31f, "" }, { "vib", "VIBRATO", 0, 1, .65f, "" }, { "rate", "RATE", 3, 7, 5.5f, "Hz" },
     { "slide", "SLIDE", 0, 1, .22f, "" }, { "wood", "WOOD", 0, 1, .85f, "" }, { "warm", "WARM", 0, 1, .26f, "" },
     { "room", "ROOM", 0, 1, .33f, "" }, { "size", "SIZE", 0, 1, .51f, "" }, { "vol", "VOLUME", -30, 12, 0, "dB" }, { "mpe", "MPE", 0, 1, 1, "" },
-    { "scale", "SCALE", 0, 1, 1, "" }, { "white", "WHITE KEYS", 0, 1, 0, "" }, { "maqam", "MAQAM", 0, maqam::NSCALES - 1, 0, "" }, { "root", "ROOT", 0, 11, 2, "" } };
+    { "scale", "SCALE", 0, 1, 1, "" }, { "white", "WHITE KEYS", 0, 1, 0, "" }, { "maqam", "MAQAM", 0, maqam::NSCALES - 1, 0, "" }, { "root", "ROOT", 0, 11, 2, "" }, { "split", "SPLIT", 0, 1, 1, "" } };
+/* SPLIT: every tone goes to the highest ney that can really play it, so all of them are used: NEY from A3, LOW NEY from E3, BASS NEY below */
+inline int neyFor(int key) { for (int i = 0; i < NINSTR; i++) if (key >= ww::alive::BOTTOM[i]) return i; return NINSTR - 1; }
 struct Set { int p; float v; };
 struct Preset { const char *name; std::vector<Set> set; };
 /* test version 5 of 24.12.2026, the approved sound: its start values. All sounds but INIT stand on them, so a change of the start values above changes only INIT */
-inline const std::vector<Set> FIVE { { INST, ww::alive::NEY }, { REED, .65f }, { AIR, .5f }, { LIFE, .6f }, { VIB, .5f }, { RATE, 4.6f }, { SLIDE, 0 }, { WOOD, .7f }, { WARM, .5f }, { ROOM, 0 }, { SIZE, .5f } };
+inline const std::vector<Set> FIVE { { INST, ww::alive::NEY }, { REED, .65f }, { AIR, .5f }, { LIFE, .6f }, { VIB, .5f }, { RATE, 4.6f }, { SLIDE, 0 }, { WOOD, .7f }, { WARM, .5f }, { ROOM, 0 }, { SIZE, .5f }, { SPLIT, 0 } };
 inline std::vector<Set> onFive(std::vector<Set> more) { auto v = FIVE; v.insert(v.end(), more.begin(), more.end()); return v; }
 inline const std::vector<Preset> &presets()
 {
@@ -79,6 +81,8 @@ private:
     void handle(const juce::MidiMessage &);
     void press(int note, float vel, int ch); void lift(int note);
     void play(int note, float vel, int ch); void stop(int note);
+    int wanted() const { return value(wwp::SPLIT) > .5f ? -1 : juce::roundToInt(value(wwp::INST)); }      /* which ney plays; -1: each key its own */
+    int neyOf(int key) const { return instNow < 0 ? wwp::neyFor(key) : instNow; }
     void silence(); void choose(); void controls(); void render(float *, float *, int);
     void tellScale();
     ww::alive::Players solo; maqam::Tone tone[128] {}; std::atomic<uint32_t> tones { 0 };

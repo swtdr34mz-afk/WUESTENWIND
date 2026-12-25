@@ -1,6 +1,6 @@
 # WÜSTENWIND
 
-A ney, the reed flute of the Middle East, with a low ney and a bass ney beside it. All calculated, no samples: the player is the one of PUSTEKUCHEN, the colour was measured on tones of a real ney.
+A ney, the reed flute of the Middle East, with a low ney and a bass ney beside it. All calculated, no samples: the player is the one of PUSTEKUCHEN, the colour was measured on tones of a real ney. With SPLIT the three share the keyboard: NEY from A3, LOW NEY from E3, BASS NEY below.
 
 - SCALE: only tones of an Arabic scale come out of the keyboard, quarter tones included. Eight scales, any root, WHITE KEYS puts the seven tones on the white keys.
 - One player, bound notes, no two alike: held tones try to break out, a long one may tip over when it is let go. Works on any keyboard, the mod wheel makes him wilder, MPE is there if you have it.

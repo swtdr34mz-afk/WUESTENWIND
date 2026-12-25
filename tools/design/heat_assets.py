@@ -19,7 +19,7 @@ def put(x,y,t,f,sp=0,anchor='mm'):
     w=[d.textlength(c,font=f)+sp*k for c in t]; w[-1]-=sp*k; X=x*k-(sum(w)/2 if anchor[0]=='m' else 0)
     for c,q in zip(t,w): d.text((X,y*k),c,font=f,fill=255,anchor='l'+anchor[1]); X+=q
 for x,t in zip(sc['kx'],('REED','SLIDE','AIR','LIFE','WOOD','VIB','RATE','WARM','ROOM','SIZE','VOLUME')): put(x,sc['ky']-74,t,ft('Kufam-Name',18),1.6)
-put(586,34,'WÜSTENWIND',ft('Kufam-Name',35),8); cx,cy,_=sc['disc']; sq=.974; NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
+put(553,34,'WÜSTENWIND',ft('Kufam-Name',31),7); cx,cy,_=sc['disc']; sq=.974; NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
 for i,t in enumerate(NAMES): a=math.radians(30*i); put(cx+119*math.sin(a),cy-119*math.cos(a)*sq,t,ft('Kufam-Name',19))
 NEYS=[(-60,150,905,96,.40),(-60,318,1010,268,.50),(-60,522,1032,462,.62)]
 for (xa,ya,xb,yb,_),t,x,h in zip(NEYS,('NEY','LOW NEY','BASS NEY'),(142,162,168),(21,22,24)):      # each flute says who it is, along its own slope
@@ -27,8 +27,8 @@ for (xa,ya,xb,yb,_),t,x,h in zip(NEYS,('NEY','LOW NEY','BASS NEY'),(142,162,168)
     for c,q in zip(t,w): e.text((X,30*k),c,font=f_,fill=255,anchor='lm'); X+=q
     im=im.rotate(math.degrees(math.atan2(ya-yb,xb-xa)),Image.BICUBIC); y=ya+(yb-ya)*(x-xa)/(xb-xa)-.5*h; burn.paste(255,(int((x-115)*k),int((y-30)*k)),im)
 tag=Image.open(H_+'/../../res/swtdr34mz-tag.png').convert('RGBA'); a=tag.split()[3] if np.asarray(tag.split()[3]).min()<250 else tag.convert('L'); hh=int(30*k); a=a.resize((int(a.width*hh/a.height),hh),Image.LANCZOS); burn.paste(255,(int(40*k),int(19*k)),a); print('tag ends at',40+a.width/k)
-COAL=(806,906,1062)
-for x,t in zip(COAL,('SCALE','WHITE KEYS','MPE')): put(x+15,34,t,ft('Kufam-Name',16),1,'lm'); d.ellipse([(x-7.5)*k,(34-7.5)*k,(x+7.5)*k,(34+7.5)*k],fill=255)
+COAL=(735,831,983,1076)
+for x,t in zip(COAL,('SCALE','WHITE KEYS','SPLIT','MPE')): put(x+15,34,t,ft('Kufam-Name',16),1,'lm'); d.ellipse([(x-7.5)*k,(34-7.5)*k,(x+7.5)*k,(34+7.5)*k],fill=255)
 d.rounded_rectangle([q*k for q in (1160,15,1466,53)],7*k,fill=255)
 b=np.asarray(burn.resize((W,H),Image.LANCZOS)).astype('f4')/255; rg=np.random.default_rng(2); fib=nd.gaussian_filter(rg.normal(size=(H,W)),(1.4,18)); fib/=fib.std(); eat=np.clip(b*(1.25+.16*fib),0,1)[...,None]; halo=(nd.gaussian_filter(b,2.6*K)*.55)[...,None]; mul=(1-.985*eat)*(1-halo*np.array([.45,.62,.75]))
 yy,xx=np.mgrid[0:H,0:W].astype('f4'); ux,uy,vy=xx/W,yy/W,yy/H-.5; vig=1-.75*(lambda t:t*t*(3-2*t))(np.clip((np.sqrt((ux-.5)**2*1.15+vy**2*1.1)*1.35-.36)/(.95-.36),0,1)); hot=np.exp(-((ux-.02)**2*3.2+(uy+.02)**2*7))*.09

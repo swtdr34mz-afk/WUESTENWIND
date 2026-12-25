@@ -39,7 +39,7 @@
 - Whatever depends on a jump at a new note (vibrato, breath) must be smoothed, or it clicks.
 
 ## Open
-- Offered, not answered: the three neys take over by pitch (keys below A3 are below the upper ney, it plays them all the same).
+- 1.1 (approved 25.12.2026 as test version 11): SPLIT, the three neys share the keyboard (`neyFor`: NEY from A3, LOW NEY from E3, BASS NEY below; `Players::across` lets a bound line go on in the same voice, only the colour moves). On from the start and in INIT, off in the other three sounds, in projects and user sounds from 1.0. From A3 up nothing changes, bit for bit. Listening example: `take FILE neys`.
 - Not checked: a DAW, a real MPE keyboard, a real Mac. On the slow Mac runner closing the window took 0.6 s and the wind 20 ms a picture.
 - 1.0 is out (25.12.2026): release with all files, homepage card, manual, Discord post. Homepage pictures: `panel.png` of the build; the manual's from `panel-large.png`.
 - From the independent check, left as it is: the welcome card has the common look of all plugins; at double size the sand's rim is coarser than the rest (it is always worked out 1500 wide).

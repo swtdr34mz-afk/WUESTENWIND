@@ -30,7 +30,7 @@ inline juce::String save(WuestenwindProcessor &p, juce::String name, const juce:
 inline bool load(WuestenwindProcessor &p, const juce::String &name)
 {
     const auto x = juce::parseXML(file(name)); if (x == nullptr || !x->hasTagName("WUESTENWIND")) return false;
-    for (int i = 0; i < wwp::NPARAM; i++) if (wwp::ofTheSound(i)) { auto *q = p.param(i); double v = x->getDoubleAttribute(wwp::DEF[i].id, wwp::DEF[i].def); if (!std::isfinite(v)) v = wwp::DEF[i].def; q->setValueNotifyingHost(q->convertTo0to1(juce::jlimit(wwp::DEF[i].lo, wwp::DEF[i].hi, (float)v))); }
+    for (int i = 0; i < wwp::NPARAM; i++) if (wwp::ofTheSound(i)) { auto *q = p.param(i); double v = x->getDoubleAttribute(wwp::DEF[i].id, i == wwp::SPLIT ? 0 : wwp::DEF[i].def); /* (sounds from 1.0 have one ney) */ if (!std::isfinite(v)) v = wwp::DEF[i].def; q->setValueNotifyingHost(q->convertTo0to1(juce::jlimit(wwp::DEF[i].lo, wwp::DEF[i].hi, (float)v))); }
     p.setUserName(name); return true;
 }
 }
