@@ -1,0 +1,1 @@
+Kufam (c) The Kufam Project Authors, SIL Open Font License 1.1 (res/gui/KUFAM-OFL.txt), from github.com/google/fonts. Name and Medium are single weights cut from the variable font.

@@ -63,7 +63,7 @@ jobs:
           else m='[{"os": "windows-latest", "name": "Windows"}, {"os": "ubuntu-22.04", "name": "Linux"}]'; fi
           echo "matrix=$m" >> "$GITHUB_OUTPUT"; echo "mac=$WANT_MAC" >> "$GITHUB_OUTPUT"; echo "$m"
 
-  # the plugin's tests (tools/pk_test.cpp: start values, tuning, every sound,
+  # the plugin's tests (tools/ww_test.cpp: start values, tuning, every sound,
   # slides, MPE, the state) and the panel as a picture
   tests:
     runs-on: ubuntu-latest
@@ -75,10 +75,10 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS xvfb
       - name: build and run
         run: |
-          cmake -B build-tools -G Ninja -DCMAKE_BUILD_TYPE=Release -DPK_TOOLS=ON -DPK_FORMATS=VST3
-          cmake --build build-tools --target pk_test
+          cmake -B build-tools -G Ninja -DCMAKE_BUILD_TYPE=Release -DWW_TOOLS=ON -DWW_FORMATS=VST3
+          cmake --build build-tools --target ww_test
           mkdir -p shots demos
-          xvfb-run -a $(find build-tools -name pk_test -type f | head -1) shots
+          xvfb-run -a $(find build-tools -name ww_test -type f | head -1) shots
       - uses: actions/upload-artifact@v4
         with:
           name: WUESTENWIND-panel

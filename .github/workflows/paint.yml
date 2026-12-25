@@ -1,0 +1,34 @@
+# How long a picture takes under Windows (Direct2D) while the wind blows, and on a Mac.
+# Runs when the drawing code changes. It informs, it does not keep a pull request from merging.
+name: paint time
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['src/PluginEditor.*', 'src/Pictures.h', 'src/HotWind.h', 'tools/paint_bench.cpp', 'tools/ww_test.cpp']
+permissions:
+  contents: read
+concurrency:
+  group: paint-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: build and measure
+        shell: bash
+        run: |
+          cmake -B build-tools -DWW_TOOLS=ON -DWW_FORMATS=VST3 > /dev/null
+          cmake --build build-tools --config Release --target paint_bench ww_test --parallel 4 > log.txt || { tail -30 log.txt; exit 1; }
+          "$(find build-tools -name "paint_bench*" -type f -perm -u+x | grep -v "\.dir\|\.cmake\|\.vcxproj" | head -1)" | tee time.txt
+      - name: the panel's tests on this system too
+        shell: bash
+        run: |
+          "$(find build-tools -name "ww_test*" -type f -perm -u+x | grep -v "\.dir\|\.cmake\|\.vcxproj" | head -1)" shots panel | grep -v "^ok   start" || true
