@@ -1,7 +1,9 @@
 # Changes
 
 ## Unreleased
-- [minor] SPLIT: the three neys share the keyboard. NEY plays from A3, LOW NEY from E3, BASS NEY below, and a bound line goes from one to the next in the same breath. All three light up when it is their turn
+
+## 1.1
+- SPLIT: the three neys share the keyboard. NEY plays from A3, LOW NEY from E3, BASS NEY below, and a bound line goes from one to the next in the same breath. All three light up when it is their turn
 - Click a ney to play it alone. Your projects and sounds from 1.0 stay as they were
 
 ## 1.0
