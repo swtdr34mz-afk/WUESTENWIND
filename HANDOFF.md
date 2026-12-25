@@ -1,12 +1,11 @@
 # HANDOFF - WÜSTENWIND (ney: the player of PUSTEKUCHEN, coloured by a real ney, all calculated)
 
 ## State (24.12.2026)
-- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: Windows test version 10. Do not merge or release before the owner says so.
+- Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: released by the owner's word on 25.12.2026 (test version 10 without its comparison sound).
 - Engine 3 (recorded tones, commit 28d3219) was rejected for its note changes: a new pitch stood after 75 ms, in lines with small gaps it leaned and fell. Engine 4 = `dsp/alive.h` of PUSTEKUCHEN note for note (19 ms, the same numbers), plus the ney.
 - SOLO only (decided 24.12.2026): no POLY mode, no chords. REED took its place on the panel.
 - INIT = start values = the owner's picture of 25.12.2026 (SCALE on HIJAZ/D, REED .87, SLIDE .22, AIR .57, LIFE .31, WOOD .85, VIB .65, RATE 5.5, WARM .26, ROOM .33, SIZE .51). CARAVAN, NIGHT DUNES (low), DEEP WELL (bass) stand on the start values of version 5 (`FIVE`), so changing INIT never changes them.
-- The sound VERSION 5 opens exactly like test version 5 (0b2a82e), SCALE off: only to compare, TAKE IT OUT BEFORE THE RELEASE.
-- "It sounds different from version 5" (said three times) was never the engine: the delivered files 5 and 9 are the same bit for bit in a host under Windows, live, panel open, fresh and with the owner's settings (workflow "shipped", tools/shipped.py). It was the settings: SCALE on gives five of twelve keys another tone (in HIJAZ on D: C# E F G# B), SLIDE .22 makes a bound change last about 95 ms instead of 11. Guards: workflow "same sound" (Windows against 0b2a82e), `ww_test` against `tools/version5.inc`. Windows and Linux differ from each other (order of the dice).
+- "It sounds different from version 5" (said three times) was never the engine: the delivered files 5 and 9 are the same bit for bit in a host under Windows, live, panel open, fresh and with the owner's settings (tools/shipped.py). It was the settings: SCALE on gives five of twelve keys another tone (in HIJAZ on D: C# E F G# B), SLIDE .22 makes a bound change last about 95 ms instead of 11. Guards: workflow "same sound" (Windows against 0b2a82e), `ww_test` against `tools/version5.inc`. Windows and Linux differ from each other (order of the dice).
 
 ## What the owner wants (from the listening rounds)
 - Exactly PUSTEKUCHEN, only Arabic. Note changes like any flute: nothing leans, flicks or falls between notes. Test "a line with small gaps" guards it.
@@ -40,6 +39,7 @@
 - Whatever depends on a jump at a new note (vibrato, breath) must be smoothed, or it clicks.
 
 ## Open
-- Feedback on test version 10: does the VERSION 5 sound match what he remembers? Offered: the three neys take over by pitch (keys below A3 are below the upper ney, it plays them all the same).
-- Before 1.0: section zoom, welcome card, full manual + homepage card (credits!), plugin checker. Not checked: a DAW, a real MPE keyboard, a Mac.
+- Offered, not answered: the three neys take over by pitch (keys below A3 are below the upper ney, it plays them all the same).
+- Not checked: a DAW, a real MPE keyboard, a real Mac. On the slow Mac runner closing the window took 0.6 s and the wind 20 ms a picture.
+- Homepage: card, manual (`tools/manuals/content.py`, slug wuestenwind), picture from this build's `panel.png`.
 - Name checked only by a short web search, not in the trademark register.

@@ -262,11 +262,17 @@ Panel::Panel(WuestenwindProcessor &p) : proc(p), window(*this)
     auto coal = [&](int pr, juce::Rectangle<int> r) { addAndMakeVisible(coals.add(new Coal(*this, pr, r))); }; coal(SCALE, { 791, 19, 92, 30 }); coal(WHITE, { 887, 19, 148, 30 }); coal(MPE, { 1047, 19, 72, 30 });
     for (int i = 0; i < 11; i++) { auto *c = controls.add(new Control(*this, i, rowK[i])); c->setBounds(juce::roundToInt(KNOB_X[i]) - Control::SIDE / 2, (int)KNOB_Y - Control::SIDE / 2, Control::SIDE, Control::SIDE); addAndMakeVisible(c); }
     air.setBounds(0, 0, W, H); addAndMakeVisible(air);
-    help.withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(308, 20, 28, 28); addAndMakeVisible(help); kofi.setBounds(344, 20, 28, 28); addAndMakeVisible(kofi);
+    help.withZoom().withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(308, 20, 28, 28); addAndMakeVisible(help); kofi.setBounds(344, 20, 28, 28); addAndMakeVisible(kofi);
     entry.setBounds(NAME.reduced(2, 4)); entry.setFont(font(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff1a0c05)); entry.setColour(juce::TextEditor::outlineColourId, AMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, AMBER); entry.setColour(juce::TextEditor::textColourId, INK); entry.setColour(juce::TextEditor::highlightColourId, AMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     entry.onReturnKey = [this] { done(true); }; entry.onEscapeKey = [this] { done(false); }; addChildComponent(entry);
     startTimerHz(60);
+}
+/* the board in three parts: a click on the knobs' names brings them near */
+std::vector<szoom::Section> Panel::sections()
+{
+    std::vector<szoom::Section> v; for (auto q : { std::pair<int, int> { 0, 4 }, { 5, 7 }, { 8, 10 } }) { const float x = KNOB_X[q.first] - 60, w = KNOB_X[q.second] - KNOB_X[q.first] + 120; v.push_back({ { x, 676, w, 172 }, { x + 4, 697, w - 8, 24 } }); }
+    return v;
 }
 void Panel::fit(double s)
 {
@@ -377,9 +383,9 @@ void Panel::tick(float dt)
 }
 void Panel::timerCallback() { const double now = juce::Time::getMillisecondCounterHiRes(); const float dt = last > 0 ? (float)juce::jlimit(0.001, 0.05, (now - last) * 0.001) : 0.016f; last = now; tick(dt); }
 
-WuestenwindEditor::WuestenwindEditor(WuestenwindProcessor &p) : AudioProcessorEditor(p), panel(p), proc(p)
+WuestenwindEditor::WuestenwindEditor(WuestenwindProcessor &p) : AudioProcessorEditor(p), panel(p), zoom(*this, panel, Panel::W, Panel::H, INK, BURNT), proc(p)
 {
-    addAndMakeVisible(panel);
+    addAndMakeVisible(panel); zoom.setSections(Panel::sections());
     setResizable(true, true); setResizeLimits(Panel::W * 2 / 5, Panel::H * 2 / 5, Panel::W * 2, Panel::H * 2); getConstrainer()->setFixedAspectRatio((double)Panel::W / Panel::H);
     const bool kept = proc.uiScale > 0.1; double s = kept ? proc.uiScale : winsize::last(0);
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) { const auto a = d->userArea; const double part = s > 0.1 ? 0.92 : 0.70, most = juce::jmin(a.getWidth() * part / Panel::W, a.getHeight() * part / Panel::H); s = s > 0.1 ? juce::jmin(s, most) : juce::jmin(1.0, most); }
@@ -393,6 +399,11 @@ WuestenwindEditor::WuestenwindEditor(WuestenwindProcessor &p) : AudioProcessorEd
         else if (&c == &panel) f.label = panel.at(at);
         return f; });
     values = std::make_unique<swtd::ValueEntry>(this, *tips);
+    welcome::firstRun("WUESTENWIND", false);
+    if (welcome::pending("WUESTENWIND")) {
+        welcome::Card::Info i; i.plugin = "WUESTENWIND"; i.title = juce::String::fromUTF8("W\xc3\x9cSTENWIND"); i.signature = { "CARAVAN", "NIGHT DUNES", "DEEP WELL" }; i.glow = AMBER;
+        card = std::make_unique<welcome::Card>(i); card->onClose = [me = juce::Component::SafePointer<WuestenwindEditor>(this)] { if (me != nullptr) me->card.reset(); }; addAndMakeVisible(*card); card->setBounds(getLocalBounds());
+    }
 }
 WuestenwindEditor::~WuestenwindEditor() { stopTimer(); if (proc.uiScale > 0.1) winsize::remember(proc.uiScale); }
 double WuestenwindEditor::wanted() const
@@ -400,9 +411,14 @@ double WuestenwindEditor::wanted() const
     double screen = 1; if (auto *d = juce::Desktop::getInstance().getDisplays().getDisplayForRect(getScreenBounds())) screen = d->scale;
     return juce::jlimit(0.3, 2.5, (double)getWidth() / Panel::W * screen * (double)juce::jmax(0.1f, juce::Component::getApproximateScaleFactorForComponent(this)));
 }
-void WuestenwindEditor::timerCallback() { panel.fit(wanted()); startTimer(700); }      /* also when the window moves to a screen with other pixels */
+void WuestenwindEditor::timerCallback()      /* also when the window moves to a screen with other pixels; under a section zoom the pictures are made larger, once it has arrived */
+{
+    const double s = wanted(), at = zoom.zoomedSection() < 0 ? s : juce::jlimit(s, juce::jmax(s, 2.0), s * panel.getTransform().mat00 * Panel::W / juce::jmax(1, getWidth()));
+    if (std::abs(at - nearBefore) < 1e-4 || nearBefore <= 0) panel.fit(at);
+    nearBefore = at; startTimer(150);
+}
 void WuestenwindEditor::resized()
 {
-    const float s = (float)getWidth() / (float)Panel::W; panel.setTransform(juce::AffineTransform::scale(s)); panel.setTopLeftPosition(0, 0);
+    const float s = (float)getWidth() / (float)Panel::W; panel.setTopLeftPosition(0, 0); zoom.resized(); if (card != nullptr) card->setBounds(getLocalBounds());
     if (ready) { proc.uiScale = s; startTimer(160); }       /* while it is drawn larger the pictures only stretch */
 }

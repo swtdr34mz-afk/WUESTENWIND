@@ -8,6 +8,8 @@
 #include "HotWind.h"
 #include "SwtdKofi.h"
 #include "SwtdHelp.h"
+#include "SwtdWelcome.h"
+#include "SectionZoom.h"
 
 namespace ww_ui {
 class Panel;
@@ -98,6 +100,7 @@ public:
     juce::String at(juce::Point<int>) const;
     juce::String soundName() const { const auto u = proc.userName(); return u.isNotEmpty() ? u : proc.getProgramName(proc.program); }
     void fit(double scale);
+    static std::vector<szoom::Section> sections();
     void show(int p); void say(const juce::String &t, double ms = 1300);
     void choose(int inst);
     void tick(float dt);
@@ -122,11 +125,13 @@ public:
     ~WuestenwindEditor() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff160a04)); }
     void resized() override;
-    void sharp() { stopTimer(); timerCallback(); }
+    void sharp() { stopTimer(); nearBefore = 0; timerCallback(); }
     ww_ui::Panel panel;
+    szoom::Driver zoom;                      /* (after the panel: gone before it) */
+    juce::Component *welcomeCard() const { return card.get(); }
 private:
     void timerCallback() override;
-    std::unique_ptr<swtd::Tips> tips; std::unique_ptr<swtd::ValueEntry> values;
+    std::unique_ptr<swtd::Tips> tips; std::unique_ptr<swtd::ValueEntry> values; std::unique_ptr<welcome::Card> card; double nearBefore = 0;
     double wanted() const;
     WuestenwindProcessor &proc; bool ready = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(WuestenwindEditor)

@@ -34,8 +34,7 @@ inline const std::vector<Preset> &presets()
         { "INIT", { { SCALE, 1 } } },
         { "CARAVAN", onFive({ { REED, .50f }, { LIFE, .72f }, { VIB, .58f }, { WOOD, .65f }, { ROOM, .30f }, { SIZE, .60f }, { WARM, .54f } }) },
         { "NIGHT DUNES", onFive({ { INST, ww::alive::LOW_NEY }, { REED, .30f }, { LIFE, .50f }, { VIB, .35f }, { AIR, .52f }, { WOOD, .45f }, { ROOM, .42f }, { SIZE, .66f }, { WARM, .62f } }) },
-        { "DEEP WELL", onFive({ { INST, ww::alive::BASS_NEY }, { REED, .70f }, { LIFE, .55f }, { VIB, .40f }, { RATE, 4.2f }, { AIR, .54f }, { WOOD, .80f }, { ROOM, .22f }, { SIZE, .60f }, { WARM, .42f } }) },
-        { "VERSION 5", onFive({ { SCALE, 0 } }) } };      /* only in test versions, to compare: it opens exactly as test version 5 did */
+        { "DEEP WELL", onFive({ { INST, ww::alive::BASS_NEY }, { REED, .70f }, { LIFE, .55f }, { VIB, .40f }, { RATE, 4.2f }, { AIR, .54f }, { WOOD, .80f }, { ROOM, .22f }, { SIZE, .60f }, { WARM, .42f } }) } };
     return p;
 }
 }
