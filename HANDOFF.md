@@ -41,5 +41,6 @@
 ## Open
 - Offered, not answered: the three neys take over by pitch (keys below A3 are below the upper ney, it plays them all the same).
 - Not checked: a DAW, a real MPE keyboard, a real Mac. On the slow Mac runner closing the window took 0.6 s and the wind 20 ms a picture.
-- Homepage: card, manual (`tools/manuals/content.py`, slug wuestenwind), picture from this build's `panel.png`.
+- 1.0 is out (25.12.2026): release with all files, homepage card, manual, Discord post. Homepage pictures: `panel.png` of the build; the manual's from `panel-large.png`.
+- From the independent check, left as it is: the welcome card has the common look of all plugins; at double size the sand's rim is coarser than the rest (it is always worked out 1500 wide).
 - Name checked only by a short web search, not in the trademark register.
