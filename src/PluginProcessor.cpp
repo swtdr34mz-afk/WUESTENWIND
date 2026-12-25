@@ -41,7 +41,7 @@ void WuestenwindProcessor::prepareToPlay(double sr, int block)
     solo.s.volume = .19f;
     nheld = 0; soloNote = -1; pedal = false; for (auto &t : tone) t = { false, 0, 0, -1 }; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false);
     cc2 = cc11 = 1; wheel = press1 = 0; ease = 1; untilControls = 0; vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f);
-    instNow = juce::roundToInt(value(INST));
+    instNow = wanted(); solo.across = instNow < 0;
     L.assign((size_t)juce::jmax(block, 512), 0.f); R = L; setLatencySamples((int)(sr * .003));
 }
 void WuestenwindProcessor::controls()
@@ -57,7 +57,7 @@ void WuestenwindProcessor::tellScale()
     solo.nSteps = on ? 7 : 0; for (int i = 0; i < 7; i++) solo.steps[i] = std::fmod(root + (sc.c[i] + sc.root) * .01f + 12.f, 12.f);
 }
 /* another instrument: before the block's notes, so that the first one already belongs to it */
-void WuestenwindProcessor::choose() { const int in = juce::roundToInt(value(INST)); if (in != instNow) { silence(); instNow = in; } }
+void WuestenwindProcessor::choose() { const int in = wanted(); if (in != instNow) { silence(); instNow = in; solo.across = in < 0; } }
 void WuestenwindProcessor::silence() { solo.allOff(); nheld = 0; soloNote = -1; for (auto &t : tone) t.on = false; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); }
 /* one line that is bound: the last key wins, letting it go returns to the one still held */
 void WuestenwindProcessor::press(int n, float v, int ch) { lift(-1 - n); if (nheld == 32) { for (int i = 1; i < 32; i++) held[i - 1] = held[i]; nheld--; } held[nheld++] = { n, v, ch }; }
@@ -66,14 +66,14 @@ void WuestenwindProcessor::lift(int code) { const int n = code < 0 ? -1 - code :
 void WuestenwindProcessor::play(int n, float v, int ch)
 {
     const auto t = maqam::map(n, value(SCALE) > .5f ? (value(WHITE) > .5f ? maqam::WHITE : maqam::SNAP) : maqam::OFF, juce::roundToInt(value(MAQAM)), juce::roundToInt(value(ROOT))); tone[n] = t; if (!t.on) return;
-    press(n, v, ch); soloNote = n; solo.noteOn(t.key, v, instNow, ch, t.cents);
+    press(n, v, ch); soloNote = n; solo.noteOn(t.key, v, neyOf(t.key), ch, t.cents);
 }
 void WuestenwindProcessor::stop(int n)
 {
     if (!tone[n].on) return;
     tone[n].on = false;
     lift(n); if (n != soloNote) return;
-    if (nheld > 0) { const auto h = held[nheld - 1]; soloNote = h.note; const auto &t = tone[h.note]; if (t.key != tone[n].key || std::abs(t.cents - tone[n].cents) > 1) solo.noteOn(t.key, h.vel, instNow, h.ch, t.cents); } else { solo.noteOff(tone[n].key); soloNote = -1; }
+    if (nheld > 0) { const auto h = held[nheld - 1]; soloNote = h.note; const auto &t = tone[h.note]; if (t.key != tone[n].key || std::abs(t.cents - tone[n].cents) > 1) solo.noteOn(t.key, h.vel, neyOf(t.key), h.ch, t.cents); } else { solo.noteOff(tone[n].key); soloNote = -1; }
 }
 void WuestenwindProcessor::handle(const juce::MidiMessage &m)
 {
@@ -132,7 +132,9 @@ void WuestenwindProcessor::getStateInformation(juce::MemoryBlock &dest)
 }
 void WuestenwindProcessor::setStateInformation(const void *data, int size)
 {
-    if (auto x = getXmlFromBinary(data, size)) if (x->hasTagName(apvts.state.getType())) { auto t = juce::ValueTree::fromXml(*x); uiScale = (double)t.getProperty("uiScale", 0.0); program = juce::jlimit(0, getNumPrograms() - 1, (int)t.getProperty("program", 0)); setUserName(t.getProperty("user", "").toString()); midiLearn.load(t, *this); apvts.replaceState(t); }
+    if (auto x = getXmlFromBinary(data, size)) if (x->hasTagName(apvts.state.getType())) { auto t = juce::ValueTree::fromXml(*x); uiScale = (double)t.getProperty("uiScale", 0.0); program = juce::jlimit(0, getNumPrograms() - 1, (int)t.getProperty("program", 0)); setUserName(t.getProperty("user", "").toString()); midiLearn.load(t, *this);
+        if (!t.getChildWithProperty("id", "split").isValid()) t.appendChild(juce::ValueTree("PARAM", { { "id", "split" }, { "value", 0.0 } }), nullptr);      /* a project from 1.0: it plays on one ney, as it did */
+        apvts.replaceState(t); }
 }
 juce::AudioProcessorEditor *WuestenwindProcessor::createEditor() { return new WuestenwindEditor(*this); }
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new WuestenwindProcessor(); }

@@ -76,6 +76,7 @@ struct Players {
     static constexpr int N = 10; Solo v[N]; Knobs s; Hall hall[3]; Reverb rev; float sr = 48000, expr = 1; uint32_t clock = 0; float rest = 9; float press[17]{}, bend[17]{}, pushKey = 0, bendAll = 0; bool mpe = true; int still = 0; bool clean = false; int lowest = 999; Rng dice; Biquad body[2][3]; float woodNow = -1, wheel = 0, hz1[2]{}, hz2[2]{}; bool raw = false;
     /* the tones a finger may brush: those of the scale (semitones from C), or without a scale those that were just played */
     float steps[8]{}, recent[8]{}; int nSteps = 0, nRecent = 0; float turn = 0;
+    bool across = false;      /* SPLIT: a bound line may go on to another ney, in the same breath and with the same fingers' quickness; only the colour is the other tube's */
     Guard guard;
     /* no two notes of a chord get the same place in time: steps of the golden section, a little shaken */
     float next() { turn += .618034f + .08f * dice.bi(); turn -= std::floor(turn); return turn; } float roll() { return .5f + .5f * dice.bi(); }
@@ -129,8 +130,8 @@ struct Players {
     void noteOn(int key, float vel, int in = -1, int ch = 1, float cents = 0) {
         if (in < 0) in = s.inst; ++clock; const float off = cents / 100, hz = mtof((float)key + off); recent[nRecent < 8 ? nRecent : clock & 7] = std::fmod((float)key + off, 12.f); nRecent = std::min(nRecent + 1, 8);
         float most = 9; if (s.mono) for (auto &p : v) if (p.on && p.wait > 0) { most = p.wait; p.on = false; }      /* not spoken yet: it simply begins on the new key */
-        if (s.mono) for (auto &p : v) if (p.on && p.in == in && (p.gate || p.tRel < .03f) && p.inhT < 0) {
-            p.leave = false;
+        if (s.mono) for (auto &p : v) if (p.on && (p.in == in || across) && (p.gate || p.tRel < .03f) && p.inhT < 0) {
+            p.leave = false; p.in = in;
             float now = p.fFrom * std::pow(p.f / p.fFrom, way(p)) * std::exp2(p.soul / 12); p.tune0 = off; p.halfTo = halfHole(off); p.growlTo = 0; p.quiet(); p.blowIn(p.u() < .6f ? p.un(0, 2) : p.un(2, 5)); p.leanAt = p.un(.8f, 1.7f);  int leap = std::abs(key - p.key);
             const float held = p.tNote; p.gate = true; p.ch = ch; p.key = key; p.vel += (vel - p.vel) * .8f; p.curDyn = blow(ch, p.vel); colour(p, true); p.fFrom = now; p.f = hz; p.glide = 0; p.x = 0; p.tNote = 0;
             float low = clampf(std::pow(262.f / hz, .4f), .7f, 2.4f); p.glideT = (.010f + .0011f * leap) * low * (.6f + .8f * s.legato); p.xT = (.030f + .0025f * leap) * low * (.6f + .8f * s.legato); p.dip = std::min(1.f, .35f + .06f * leap) * (.75f + .35f * p.r.bi()); p.thump = .5f; p.leapUp = clampf((float)(hz > now ? leap : -leap) / 7.f, -1.6f, 1.6f); p.gustTo = p.r.bi(); p.leapN = 12 * std::log2(hz / now); p.sliding = s.slide > .01f; p.hand = -1;
