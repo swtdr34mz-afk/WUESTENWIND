@@ -14,6 +14,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include "SwtdHelp.h"
 
 namespace szoom
 {
@@ -115,6 +116,7 @@ public:
         auto h0 = ring.getCentre() + juce::Point<float>(ring.getWidth() * 0.36f, ring.getWidth() * 0.36f);
         g.drawLine(h0.x, h0.y, h0.x + d * 0.3f, h0.y + d * 0.3f, juce::jmax(1.6f, d * 0.18f));
     }
+    bool hitTest(int, int) override { return swtd::HelpSettings::zoom(); }      /* the switch in the ? menu */
     void mouseEnter(const juce::MouseEvent &) override { hover = true; repaint(); }
     void mouseExit(const juce::MouseEvent &) override { hover = false; repaint(); }
     void mouseDown(const juce::MouseEvent &e) override;

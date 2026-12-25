@@ -8,6 +8,7 @@
 #include "HotWind.h"
 #include "SwtdKofi.h"
 #include "SwtdHelp.h"
+#include "SwtdGrip.h"
 #include "SwtdWelcome.h"
 #include "SectionZoom.h"
 
@@ -29,7 +30,7 @@ public:
     static constexpr int SIDE = 124; const int param; float drawn = -1;
 private:
     void make(float value);
-    Panel &panel; const int index; float start = 0, shade; bool open = false; juce::Image body, ember; int madeFor = 0;
+    Panel &panel; const int index; float start = 0, shade; bool open = false; swtd::Grip grip; juce::Image body, ember; int madeFor = 0;
 };
 class Coal : public juce::Component         /* a switch: a hole burnt into the board, with a glowing coal in it when it is on */
 {

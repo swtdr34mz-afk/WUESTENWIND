@@ -12,6 +12,8 @@ look=np.zeros((H,W,3),'f4'); ws=np.zeros((H,W,1),'f4')
 for n,x,y in (('A',0,0),('B',738,0),('C',0,468),('D',738,468)):
     p=ex(f'{B}/look{n}.exr'); h,w=p.shape[:2]; x*=K; y*=K; r=lambda n,a,b:np.minimum(np.clip((np.arange(n)+.5-4)/40,0,1) if a else 1,np.clip((n-np.arange(n)-.5-4)/40,0,1) if b else 1)*np.ones(n); g=(r(h,y>0,y+h<H)[:,None]*r(w,x>0,x+w<W)[None])[...,None].astype('f4')+1e-6; look[y:y+h,x:x+w]+=p*g; ws[y:y+h,x:x+w]+=g
 look/=ws
+# no dark crack may run through a word: under VOLUME the wood is whole
+x0,x1,y0,y1=1322*K,1434*K,694*K,722*K; w_=look[y0:y1,x0:x1]; c_=cv2.GaussianBlur(cv2.morphologyEx(w_,cv2.MORPH_CLOSE,np.ones((17*K,3),'u1')),(0,0),1.2); m_=cv2.GaussianBlur(np.pad(np.ones((y1-y0-16,x1-x0-16),'f4'),8),(0,0),4)[...,None]; look[y0:y1,x0:x1]=np.where(c_>w_*1.12,c_,w_)*m_+w_*(1-m_)
 S=2; k=S*K; ft=lambda n,s: ImageFont.truetype(F+n+'.ttf',int(s*k)); burn=Image.new('L',(W*S,H*S),0); d=ImageDraw.Draw(burn)
 def put(x,y,t,f,sp=0,anchor='mm'):
     w=[d.textlength(c,font=f)+sp*k for c in t]; w[-1]-=sp*k; X=x*k-(sum(w)/2 if anchor[0]=='m' else 0)
@@ -20,12 +22,12 @@ for x,t in zip(sc['kx'],('REED','SLIDE','AIR','LIFE','WOOD','VIB','RATE','WARM',
 put(586,34,'WÜSTENWIND',ft('Kufam-Name',35),8); cx,cy,_=sc['disc']; sq=.974; NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
 for i,t in enumerate(NAMES): a=math.radians(30*i); put(cx+119*math.sin(a),cy-119*math.cos(a)*sq,t,ft('Kufam-Name',19))
 NEYS=[(-60,150,905,96,.40),(-60,318,1010,268,.50),(-60,522,1032,462,.62)]
-for (xa,ya,xb,yb,_),t,x,h in zip(NEYS,('NEY','LOW NEY','BASS NEY'),(142,162,168),(17,18,20)):      # each flute says who it is, along its own slope
+for (xa,ya,xb,yb,_),t,x,h in zip(NEYS,('NEY','LOW NEY','BASS NEY'),(142,162,168),(21,22,24)):      # each flute says who it is, along its own slope
     im=Image.new('L',(int(230*k),int(60*k)),0); e=ImageDraw.Draw(im); f_=ft('Kufam-Name',h); w=[e.textlength(c,font=f_)+2.2*k for c in t]; X=115*k-(sum(w)-2.2*k)/2
     for c,q in zip(t,w): e.text((X,30*k),c,font=f_,fill=255,anchor='lm'); X+=q
     im=im.rotate(math.degrees(math.atan2(ya-yb,xb-xa)),Image.BICUBIC); y=ya+(yb-ya)*(x-xa)/(xb-xa)-.5*h; burn.paste(255,(int((x-115)*k),int((y-30)*k)),im)
 tag=Image.open(H_+'/../../res/swtdr34mz-tag.png').convert('RGBA'); a=tag.split()[3] if np.asarray(tag.split()[3]).min()<250 else tag.convert('L'); hh=int(30*k); a=a.resize((int(a.width*hh/a.height),hh),Image.LANCZOS); burn.paste(255,(int(40*k),int(19*k)),a); print('tag ends at',40+a.width/k)
-COAL=(806,902,1062)
+COAL=(806,906,1062)
 for x,t in zip(COAL,('SCALE','WHITE KEYS','MPE')): put(x+15,34,t,ft('Kufam-Name',16),1,'lm'); d.ellipse([(x-7.5)*k,(34-7.5)*k,(x+7.5)*k,(34+7.5)*k],fill=255)
 d.rounded_rectangle([q*k for q in (1160,15,1466,53)],7*k,fill=255)
 b=np.asarray(burn.resize((W,H),Image.LANCZOS)).astype('f4')/255; rg=np.random.default_rng(2); fib=nd.gaussian_filter(rg.normal(size=(H,W)),(1.4,18)); fib/=fib.std(); eat=np.clip(b*(1.25+.16*fib),0,1)[...,None]; halo=(nd.gaussian_filter(b,2.6*K)*.55)[...,None]; mul=(1-.985*eat)*(1-halo*np.array([.45,.62,.75]))
@@ -54,7 +56,7 @@ z16=np.clip((h2(zs)+.8)/2.0*65535,0,65535).astype('u2'); vd=cv2.resize(vig,(750,
 Image.fromarray(np.stack([(z16>>8).astype('u1'),(z16&255).astype('u1'),u8((h2(plate)+.8)/2.0)],-1)).save(out+'/land1.png')
 Image.fromarray(np.stack([u8(h2(sf)/1.1),u8(h2(sky)/1.3),u8(vd)],-1)).save(out+'/land2.png')
 Image.fromarray(np.stack([u8(h2(np.clip(nor[...,0]/nor[...,2],-1.5,1.5))/3+.5),u8(h2(np.clip(nor[...,1]/nor[...,2],-1.5,1.5))/3+.5),np.zeros((480,750),'u1')],-1)).save(out+'/land3.png')
-XX=np.arange(1500)[None]; ondisc=1-st(196,214,np.hypot(XX-cx,(Y-cy)/sq)); free=(1-.38*(1-ground))*(1-.45*ondisc)*(1-st(600,694,Y))*(.0+st(70,104,Y)); b1=cv2.resize(look,(1500,960),interpolation=cv2.INTER_AREA)[...,0]; li=.22+.50*np.where(ground>.5,np.clip(sf,0,1),np.clip(b1*.8,.2,1)); li=nd.gaussian_filter(li,1)
+XX=np.arange(1500)[None]; names=sum(np.exp(-(((XX-x)/78)**4+((Y-y)/22)**4)) for x,y in ((142,128),(162,295),(168,496))); ondisc=1-st(196,214,np.hypot(XX-cx,(Y-cy)/sq)); free=(1-.38*(1-ground))*(1-.45*ondisc)*(1-.6*names)*(1-st(600,694,Y))*(.0+st(70,104,Y)); b1=cv2.resize(look,(1500,960),interpolation=cv2.INTER_AREA)[...,0]; li=.22+.50*np.where(ground>.5,np.clip(sf,0,1),np.clip(b1*.8,.2,1)); li=nd.gaussian_filter(li,1)
 lam=lambda n: np.maximum(.04,(n@SUN)); g2=[cv2.resize(h2(np.clip(nor[...,i]/nor[...,2],-1.5,1.5)),(1500,960),interpolation=cv2.INTER_LINEAR) for i in (0,1)]; soft=np.dstack([g2[0],g2[1],np.ones_like(g2[0])]); soft/=np.linalg.norm(soft,axis=-1,keepdims=True); fine=np.clip((lam(nor)/lam(soft))**.55,.6,1.4); fine[off]=1; Image.fromarray(u8((fine-.6)/.8)).save(out+'/fine.jpg',quality=88)
 Image.fromarray(np.stack([u8((zc+.5)/.8),u8(ground),u8(free)],-1)).save(out+'/clay.png'); Image.fromarray(u8((li-.16)/.8)).save(out+'/air.jpg',quality=90)
 # ---- the knob: its light stands still, its grain turns

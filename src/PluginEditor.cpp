@@ -14,7 +14,7 @@ namespace {
 const Colour AMBER(0xffff9a2e), INK(0xffffd27a), BURNT(0xff1c0b04);      /* one light for everything that shines: embers; what is not lit is burnt into the wood */
 constexpr int rowK[11] = { REED, SLIDE, AIR, LIFE, WOOD, VIB, RATE, WARM, ROOM, SIZE, VOL };
 const juce::Rectangle<int> DISPLAY(1160, 15, 306, 38), PREV(1162, 15, 44, 38), NEXT(1354, 15, 44, 38), SAVE(1398, 15, 62, 38), NAME(1206, 15, 148, 38);
-constexpr float DX = DISC[0], DY = DISC[1], RSTONE = DISC[3], RNAME = DISC[4], RGLASS = DISC[5], SQUASH = .974f, COAL_X[3] = { 806, 902, 1062 }, COAL_Y = 34;
+constexpr float DX = DISC[0], DY = DISC[1], RSTONE = DISC[3], RNAME = DISC[4], RGLASS = DISC[5], SQUASH = .974f, COAL_X[3] = { 806, 906, 1062 }, COAL_Y = 34;
 /* a picture made for the screen's pixels, put exactly on them (while the window is being resized it only stretches) */
 void exact(juce::Graphics &g, const juce::Image &im, juce::Point<float> at, float size, float opacity)
 {
@@ -76,7 +76,7 @@ void Control::mouseDown(const juce::MouseEvent &e)
     auto *p = panel.proc.param(param);
     if (e.mods.isPopupMenu()) { swtd::MidiLearn::showMenuFor(*this, p); return; }
     if (e.mods.isCommandDown()) return;      /* (typing a value: swtd::ValueEntry) */
-    start = p->getValue(); open = true; swtd::gestureBegin(p); panel.show(param);
+    start = p->getValue(); open = true; grip.take(p); panel.show(param);
 }
 void Control::mouseDrag(const juce::MouseEvent &e)
 {
@@ -84,7 +84,7 @@ void Control::mouseDrag(const juce::MouseEvent &e)
     auto *p = panel.proc.param(param); const float v = juce::jlimit(0.0f, 1.0f, start - (float)e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 1100.0f : 240.0f));
     if (std::abs(v - p->getValue()) > 1e-6f) p->setValueNotifyingHost(v);
 }
-void Control::mouseUp(const juce::MouseEvent &) { if (!open) return; open = false; swtd::gestureEnd(panel.proc.param(param)); if (!isMouseOver()) panel.show(-1); }
+void Control::mouseUp(const juce::MouseEvent &) { if (!open) return; open = false; grip.letGo(); if (!isMouseOver()) panel.show(-1); }
 void Control::mouseDoubleClick(const juce::MouseEvent &e)
 {
     if (e.mods.isPopupMenu()) return;
@@ -259,10 +259,10 @@ Panel::Panel(WuestenwindProcessor &p) : proc(p), window(*this)
     setSize(W, H); setOpaque(true);
     { const auto m = pics::data("KufamMedium_ttf"); face = juce::Typeface::createSystemTypefaceFor(m.getData(), m.getSize()); }
     window.load(); window.setBounds(0, 0, W, 690); addAndMakeVisible(window);
-    auto coal = [&](int pr, juce::Rectangle<int> r) { addAndMakeVisible(coals.add(new Coal(*this, pr, r))); }; coal(SCALE, { 791, 19, 92, 30 }); coal(WHITE, { 887, 19, 148, 30 }); coal(MPE, { 1047, 19, 72, 30 });
+    auto coal = [&](int pr, juce::Rectangle<int> r) { addAndMakeVisible(coals.add(new Coal(*this, pr, r))); }; coal(SCALE, { 791, 19, 92, 30 }); coal(WHITE, { 891, 19, 148, 30 }); coal(MPE, { 1047, 19, 72, 30 });
     for (int i = 0; i < 11; i++) { auto *c = controls.add(new Control(*this, i, rowK[i])); c->setBounds(juce::roundToInt(KNOB_X[i]) - Control::SIDE / 2, (int)KNOB_Y - Control::SIDE / 2, Control::SIDE, Control::SIDE); addAndMakeVisible(c); }
     air.setBounds(0, 0, W, H); addAndMakeVisible(air);
-    help.withZoom().withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(308, 20, 28, 28); addAndMakeVisible(help); kofi.setBounds(344, 20, 28, 28); addAndMakeVisible(kofi);
+    help.withZoom().withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(324, 20, 28, 28); addAndMakeVisible(help); kofi.setBounds(360, 20, 28, 28); addAndMakeVisible(kofi);
     entry.setBounds(NAME.reduced(2, 4)); entry.setFont(font(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff1a0c05)); entry.setColour(juce::TextEditor::outlineColourId, AMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, AMBER); entry.setColour(juce::TextEditor::textColourId, INK); entry.setColour(juce::TextEditor::highlightColourId, AMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     entry.onReturnKey = [this] { done(true); }; entry.onEscapeKey = [this] { done(false); }; addChildComponent(entry);
