@@ -7,7 +7,7 @@ A ney, the reed flute of the Middle East, with a low ney and a bass ney beside i
 - Your breath is the wind on the panel: it drives the sand, and the eclipse burns brighter.
 - Windows (VST3), Mac (VST3, AU, Standalone), Linux (VST3, LV2, Standalone). Free.
 
-The panel's font is Kufam, SIL Open Font License 1.1 (res/gui/KUFAM-OFL.txt).
+The panel's font is Kufam with a straight V of its own, SIL Open Font License 1.1 (res/gui/KUFAM-OFL.txt).
 
 ## The tones it was measured on (res/notes, not part of the plugin)
 

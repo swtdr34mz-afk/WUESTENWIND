@@ -207,8 +207,8 @@ void Sky::paint(juce::Graphics &g)
     if (!clip.toFloat().intersects(juce::Rectangle<float>(270, 270).withCentre({ SUN_X, SUN_Y }))) return;
     /* in the dark of the sun: the tones of the scale bright, the others dim */
     const auto &sc = maqam::SCALES[juce::roundToInt(panel.proc.value(MAQAM))]; const int root = juce::roundToInt(panel.proc.value(ROOT)); const bool on = panel.proc.value(SCALE) > .5f, white = panel.proc.value(WHITE) > .5f; uint32_t in = 0; for (float c : sc.c) in |= 1u << (((juce::roundToInt(((float)root * 100 + sc.root + c) / 50)) % 24 + 24) % 24);
-    for (int i = 0; i < 12; i++) { const float a = (float)i * juce::MathConstants<float>::twoPi / 12; const bool yes = in >> (2 * i) & 1; g.setColour(SILVER.withAlpha(yes ? (on ? .97f : .55f) : .36f)); panel.write(g, noteName(i), { SUN_X + RNAME * std::sin(a), SUN_Y - RNAME * std::cos(a) }, 18.5f, .02f); }
-    panel.hotText(g, sc.name, juce::Rectangle<float>(166, 44).withCentre({ SUN_X, SUN_Y - 9 }), 37, .085f, on ? 1.0f : .45f); g.setColour(SILVER.withAlpha(on ? .95f : .70f)); panel.write(g, on ? "ON " + juce::String(noteName(root)) : "SCALE OFF", { SUN_X, SUN_Y + 26 }, 17, .11f); if (on && white) panel.write(g, "WHITE KEYS", { SUN_X, SUN_Y + 48 }, 13.5f, .06f);
+    for (int i = 0; i < 12; i++) { const float a = (float)i * juce::MathConstants<float>::twoPi / 12; const bool yes = in >> (2 * i) & 1; g.setColour(SILVER.withAlpha(yes ? (on ? .97f : .66f) : .56f)); panel.write(g, noteName(i), { SUN_X + RNAME * std::sin(a), SUN_Y - RNAME * std::cos(a) }, 18.5f, .02f); }
+    panel.hotText(g, sc.name, juce::Rectangle<float>(166, 44).withCentre({ SUN_X, SUN_Y - 14 }), 37, .085f, on ? 1.0f : .45f); g.setColour(SILVER.withAlpha(on ? .95f : .70f)); panel.write(g, on ? "ON " + juce::String(noteName(root)) : "SCALE OFF", { SUN_X, SUN_Y + 26 }, 17, .11f); if (on && white) panel.write(g, "WHITE KEYS", { SUN_X, SUN_Y + 48 }, 13.5f, .06f);
 }
 
 /* ---- the wind */
@@ -254,7 +254,7 @@ Panel::Panel(WuestenwindProcessor &p) : proc(p), window(*this)
     auto bead = [&](int pr, juce::Rectangle<int> r) { addAndMakeVisible(beads.add(new Bead(*this, pr, r))); }; bead(SCALE, { 699, 20, 92, 30 }); bead(WHITE, { 799, 20, 144, 30 }); bead(SPLIT, { 951, 20, 86, 30 }); bead(MPE, { 1045, 20, 74, 30 });
     for (int i = 0; i < 11; i++) { auto *c = controls.add(new Control(*this, i, rowK[i])); c->setBounds(juce::roundToInt(KNOB_X[i]) - Control::SIDE / 2, juce::roundToInt(KNOB_Y[i]) - Control::SIDE / 2, Control::SIDE, Control::SIDE); addAndMakeVisible(c); }
     air.setBounds(0, 0, W, H); addAndMakeVisible(air);
-    help.withZoom().withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(316, 22, 28, 28); addAndMakeVisible(help); kofi.setBounds(352, 22, 28, 28); addAndMakeVisible(kofi);
+    help.withZoom().withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(310, 22, 28, 28); addAndMakeVisible(help); kofi.setBounds(346, 22, 28, 28); addAndMakeVisible(kofi);
     entry.setBounds(NAME.reduced(2, 4)); entry.setFont(font(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", EMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff120a08)); entry.setColour(juce::TextEditor::outlineColourId, EMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, EMBER); entry.setColour(juce::TextEditor::textColourId, INK); entry.setColour(juce::TextEditor::highlightColourId, EMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     entry.onReturnKey = [this] { done(true); }; entry.onEscapeKey = [this] { done(false); }; addChildComponent(entry);
@@ -278,6 +278,7 @@ void Panel::fit(double s)
 }
 void Panel::hotText(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r, float h, float kern, float level) const
 {
+    r.translate(0, .14f * h);      /* the capitals stand in the middle, not the line with its descenders */
     auto f = font(h, kern); const float w = juce::GlyphArrangement::getStringWidth(f, t); if (w > r.getWidth()) f = f.withHeight(f.getHeight() * juce::jmax(.5f, r.getWidth() / w)); g.setFont(f);
     /* its glow: the writing twice out of focus, kept until it says something else */
     const float k = juce::jlimit(.5f, 1.5f, (float)px * .5f), rim = 16; const juce::String key = t + "/" + juce::String(f.getHeight(), 1) + "/" + juce::String(k, 2); auto *at = &glows[0]; for (auto &q : glows) { if (q.key == key) { at = &q; break; } if (q.used < at->used) at = &q; }

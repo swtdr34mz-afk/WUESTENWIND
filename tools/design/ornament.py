@@ -49,10 +49,10 @@ def sand(ny,nx,x,y):
     for cx,cy,sx,sy,h,a in ((430,384,560,42,27,.03),(960,120,180,26,15,-.05),(1480,96,170,46,24,0),(1530,470,190,80,36,-.35),(1330,800,260,150,40,-.12),(1500,930,300,100,40,0),(820,968,460,40,27,0),(260,982,520,34,26,0),(-20,690,70,190,26,0),(1080,560,90,60,12,-.5)):
         u,v=x-cx,y-cy; u,v=u*math.cos(a)+v*math.sin(a),-u*math.sin(a)+v*math.cos(a); b=np.maximum(b,h*np.exp(-np.abs(u/sx)**2.2-np.abs(v/sy)**1.8))
     b=b*(1+.30*n1+.08*n2)+1.6*n1-5.2; keep=np.full((ny,nx),1.,'f4')
-    for kx,ky in zip(KX,KY): keep=np.minimum(keep,ss(66,96,np.hypot(x-kx,(y-ky)))); keep=np.minimum(keep,1-ss(72,54,np.abs(x-kx))*ss(18,9,np.abs(y-ky+92)))      # knobs and their names stay free
+    for kx,ky in zip(KX,KY): keep=np.minimum(keep,ss(66,96,np.hypot(x-kx,(y-ky)))); keep=np.minimum(keep,ss(6,46,np.hypot(np.maximum(np.abs(x-kx)-46,0)*.8,np.maximum(np.abs(y-ky+90)-5,0))+7*n2+5*n1))      # knobs and their names stay free, with no straight edge anywhere
     keep=np.minimum(keep,ss(RR+4,RR+60,np.hypot(x-DX,y-DY))); keep=np.minimum(keep,ss(60,92,y)); b=b*keep-9*(1-keep)
     ph=(x*.80+y*.62+13*field((ny,nx),ny*.20,nx*.13,9,3,.45)+2.*n2)/19.; f=ph%1.; rip=np.where(f<.72,f/.72,(1-f)/.28); rip=rip**1.3; return b+(3.1*rip-1.4)*ss(.5,14,b)
-FOLD=(8,12,6,10,16,7,9,12,8,14,10)
+FOLD=(8,12,6,10,16,7,9,11,5,14,13)      # no two alike
 def cap(k,N,Mr):
     """a dome of silver, seen in polar coordinates: height, what is cut deep"""
     t=np.arange(N)/N*2*pi; r=np.linspace(.003,1,Mr); R,T=np.meshgrid(r,t,indexing='ij'); n=FOLD[k]; S=700; p=Pen(2*S,2*S,S*.98,1/.98,1/.98); c=p.c; c.set_line_join(0); m=max(2,int(round(n*(.36 if n>7 else .29)))); pts=lambda q,o=0:[(q*math.cos(2*pi*(i+o)/n),q*math.sin(2*pi*(i+o)/n)) for i in range(n)]
