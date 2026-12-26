@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- [minor] A new panel: one big ney of dry cane with its silver ferrule on black hammered metal, an Arabic star pattern under drifted desert sand, silver knobs with a wreath of carnelian that glows with the value
+- The disc is an eclipse now: its ring shows all 24 quarter tones, the ones of your scale glow, and your breath makes the sun burn
+- The sound is exactly the same, and so are your projects and presets
 
 ## 1.1
 - SPLIT: the three neys share the keyboard. NEY plays from A3, LOW NEY from E3, BASS NEY below, and a bound line goes from one to the next in the same breath. All three light up when it is their turn

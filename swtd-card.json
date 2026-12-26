@@ -1,0 +1,13 @@
+{
+  "swtdCard": 1,
+  "plugin": "WUESTENWIND",
+  "shelf": "INSTR",
+  "kind": "wind",
+  "tile": { "code": "WST", "name": "WUESTEN WIND", "body": "#14151b", "accent": "#ff7a3c" },
+  "pitch": "mpe",
+  "tip": {
+    "roles": ["lead"],
+    "genres": ["weird"],
+    "text": "WUESTENWIND is a ney from the desert. Hold a note until it tries to break out, then let it."
+  }
+}
