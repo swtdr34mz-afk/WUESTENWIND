@@ -1,6 +1,6 @@
 # HANDOFF - WÜSTENWIND (ney: the player of PUSTEKUCHEN, coloured by a real ney, all calculated)
 
-## State (24.12.2026)
+## State (26.12.2026)
 - Plugin (VST3/AU/LV2/Standalone, code Wstw) with sound engine 4, SCALE, its own panel. PR 1 with `test` + `hold`: released by the owner's word on 25.12.2026 (test version 10 without its comparison sound).
 - Engine 3 (recorded tones, commit 28d3219) was rejected for its note changes: a new pitch stood after 75 ms, in lines with small gaps it leaned and fell. Engine 4 = `dsp/alive.h` of PUSTEKUCHEN note for note (19 ms, the same numbers), plus the ney.
 - SOLO only (decided 24.12.2026): no POLY mode, no chords. REED took its place on the panel.
@@ -23,13 +23,13 @@
 - `film SECONDS SOUND.wav` (tools/film.cpp): the plugin plays a line and films itself, for showing the panel.
 - Test: `cmake -B build-tools -DWW_TOOLS=ON -DWW_FORMATS=VST3`, target `ww_test [picture dir]`.
 
-## Panel (new since 24.12.2026: the draft film was approved, this is it live)
-- Close up and hot: three neys on cracked clay, a slice of wood as the disc, knobs in burnt holes with embers around them. The breath is the wind. Rejected before: a wide dune landscape, and the first panel ("2005").
-- One still picture (`panel.jpg`, 3000x1920, dark) and one with every light burning (`lit.jpg`): `Desert::fit` cuts 45 lights out of the second, `Lamp::draw` lays them over the first, red first, then yellow. Knobs: light stands still, grain and pointer turn (`Control::make`).
-- The wind: `src/HotWind.h` (no JUCE): sand over the clay and dust in the air, always 1500 wide. `Air` runs it on its own thread, 25 pictures a second at most, fewer where drawing is slow, nothing while nobody plays (8 s after the last note, 6 s after the mouse moved) or the window is hidden.
-- New pictures: `pip install bpy scipy opencv-python-headless OpenEXR`, in `tools/design`: `heat.py ONE 100 SPP pos|sand|glow` and `TWO 200 1 ids`, `TWO 200 30 look X Y W H A..D` (four tiles 762x492 at 0/738, 0/468), `heat_knob.py TWO/knob 200 48`, then `heat_assets.py ONE TWO ../../res/gui` (also writes `src/Keys.h` and all burnt writing). One after the other, 4 GB each, about 40 minutes; a label alone: only the last step.
-- `heat_wind.cpp` + `heat_film.py` = the approved film, the look to match. The shaking of the hot air was left out (too dear for live).
-- Measured with `paint_bench` (workflow "paint time", no graphics card there): 7 ms a picture at 1500, 27 ms at 3000 under Windows; the wind 7 ms, the sand 10 ms every second time, on its own thread.
+## Panel (new in 1.2, approved 26.12.2026 from one draft picture)
+- Close up: one ney of dry cane with a silver ferrule and red thread, on black hammered metal with an Arabic star pattern under drifted sand; the scale disc is a solar eclipse with 24 stones (12 large, 12 small quarter tones), 11 silver knobs with a wreath of carnelian. REJECTED before: a wide dune landscape, the first panel ("2005"), and the clay ground of 1.0/1.1 ("zu gelbstichig"). The sand stays pale and neutral, never yellow.
+- Built like HATSCHI: one Blender/Cycles scene. `panel.jpg` (dark, with the writing), `lit.jpg` (everything alight: `Sky::fit` cuts 37 lamps out of it, half alight = an ember, deep orange, `Lamp::ember`), `corona.jpg` (what the sun gains by the breath), `turns.jpg` (each cap in 24 steps up to the angle where its star repeats, FOLD: the light stands still), `pointer.png` (37 angles), `air.png` (where sand flies, how bright).
+- SPLIT with nobody playing: all three names dark, the one that plays burns.
+- The wind: `src/HotWind.h` (no JUCE), only the veil in the air, always 1500 wide. `Air` runs it on its own thread, 25 pictures a second at most, nothing while nobody plays (8 s after the last note, 6 s after the mouse moved) or the window is hidden.
+- New pictures: push a branch `art/...`: `.github/workflows/art.yml` renders the 61 shares of `tools/design/jobs.txt` (about half an hour, artifacts for 5 days). Put all .exr in one folder, then in `tools/design`: `python3 assets.py FOLDER ../../res/gui` (also writes `src/Keys.h` and all writing; 10 seconds, enough for a changed label). `scene.py` = the scene, `ornament.py` = star pattern, sand field, caps and all places, `draft.py` / `look.py` = a quick look.
+- Measured with `paint_bench` here without a graphics card: 17 ms a picture at 1500; Windows: workflow "paint time".
 
 ## Learned
 - What sounds like an app: overtones that move together. Measured with `tools/recorded/inner.py FILE` on real neys: every overtone moves alone (correlation about 0) by 2 to 3 dB at every speed up to 45 Hz, the pitch trembles 4 to 7 cents, the same key differs 4 to 5 dB in colour each time, overtones speak before the ground tone. The fast part and everything above overtone 7 stand below the measured numbers on purpose (there the recording is mostly air; at full size the top gurgles). `WA WB WC JM`, `tint`, `vg`, `speak`, `first` in ney.h are set to that. Before: 0.7 together, 0.6 to 1 dB. Nothing faster than 45 Hz: that is heard as noise.

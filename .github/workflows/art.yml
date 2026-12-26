@@ -1,0 +1,36 @@
+# the panel's pictures, rendered in shares side by side (tools/design/jobs.txt). Runs only when a branch art/... is pushed.
+name: art
+on:
+  push:
+    branches: ['art/**']
+permissions:
+  contents: read
+concurrency:
+  group: art-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # (jobs.txt)
+        job: [p00, p01, p02, p03, p10, p11, p12, p13, p20, p21, p22, p23, t0, u0, t1, u1, t2, u2, t3, u3, t4, u4, t5, u5, t6, u6, t7, u7, t8, u8, t9, u9, t10, u10, t11, u11, t12, u12, t13, u13, t14, u14, t15, u15, t16, u16, t17, u17, t18, u18, t19, u19, t20, u20, t21, u21, t22, u22, t23, u23, pt]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/design/jobs.txt
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 libcairo2 >/dev/null
+          pip install -q bpy==5.3.1 scipy opencv-python-headless OpenEXR cairocffi pillow
+      - run: sh tools/design/job.sh "$PWD/out" ${{ matrix.job }} && ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: art-${{ matrix.job }}
+          path: out/*.exr
+          if-no-files-found: error
+          retention-days: 5
