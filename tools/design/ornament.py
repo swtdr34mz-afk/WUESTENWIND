@@ -52,7 +52,7 @@ def sand(ny,nx,x,y):
     for kx,ky in zip(KX,KY): keep=np.minimum(keep,ss(66,96,np.hypot(x-kx,(y-ky)))); keep=np.minimum(keep,ss(6,46,np.hypot(np.maximum(np.abs(x-kx)-46,0)*.8,np.maximum(np.abs(y-ky+90)-5,0))+7*n2+5*n1))      # knobs and their names stay free, with no straight edge anywhere
     keep=np.minimum(keep,ss(RR+4,RR+60,np.hypot(x-DX,y-DY))); keep=np.minimum(keep,ss(60,92,y)); b=b*keep-9*(1-keep)
     ph=(x*.80+y*.62+13*field((ny,nx),ny*.20,nx*.13,9,3,.45)+2.*n2)/19.; f=ph%1.; rip=np.where(f<.72,f/.72,(1-f)/.28); rip=rip**1.3; return b+(3.1*rip-1.4)*ss(.5,14,b)
-FOLD=(8,12,6,10,16,7,9,11,5,14,13)      # no two alike
+FOLD=(8,12,18,10,16,7,9,11,15,14,13)      # no two alike, and neither five nor six points: those are read as symbols
 def cap(k,N,Mr):
     """a dome of silver, seen in polar coordinates: height, what is cut deep"""
     t=np.arange(N)/N*2*pi; r=np.linspace(.003,1,Mr); R,T=np.meshgrid(r,t,indexing='ij'); n=FOLD[k]; S=700; p=Pen(2*S,2*S,S*.98,1/.98,1/.98); c=p.c; c.set_line_join(0); m=max(2,int(round(n*(.36 if n>7 else .29)))); pts=lambda q,o=0:[(q*math.cos(2*pi*(i+o)/n),q*math.sin(2*pi*(i+o)/n)) for i in range(n)]
