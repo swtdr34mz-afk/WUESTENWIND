@@ -1,11 +1,11 @@
 """The panel: a ney, dry and close, on a tray of blackened metal with a star pattern, sand blown over it, under a darkened sun; the knobs are domes of old silver with a ring of carnelian.
-   python3 scene.py OUTDIR PERCENT SAMPLES WHAT [x y w h [suffix]]      WHAT: look = all of it (the parts for the plugin follow)
+   python3 scene.py OUTDIR PERCENT SAMPLES WHAT [x y w h [suffix]]      WHAT: look = all of it; for the plugin: panel (no pointers), turnJ (the caps turned by J twenty-fourths of the angle after which each looks the same again: 360 / FOLD), pointer (alone, 37 places of its way)
    1 unit = 100 panel units, camera high above, tilted a little"""
 import sys,os,re,random; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, common as C, ornament as O, kit; from common import area,world,go,cube,link
 import bpy; from mathutils import Vector,Euler
 from scipy import ndimage as nd
-out,pct,spp,what=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; os.makedirs(out,exist_ok=True); LOOK=what=='look'
+out,pct,spp,what=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; os.makedirs(out,exist_ok=True); mode=re.sub(r'\d','',what); LOOK=mode=='look'; J_=int(re.sub(r'\D','',what) or 0)
 s=C.reset(8); s.view_settings.view_transform='Raw'; s.view_settings.look='None'; kit.s=s; kit.fine=fine=pct>70; from kit import *
 import math
 KX,KY=O.KX,O.KY; NAMES=('REED','WOOD','AIR','WARM','LIFE','SLIDE','VIB','RATE','ROOM','SIZE','VOLUME'); VAL=(.87,.85,.57,.26,.31,.22,.65,.50,.33,.51,.80); SW=(714,814,966,1060)
@@ -41,13 +41,20 @@ def sun():
     e=M('corona'); e.set(Base_Color=(0,0,0),Emission_Color=(1.,.42,.17),Emission_Strength=9.); rr=np.array([1.005,1.035,1.06]); R,T=np.meshgrid(rr,t,indexing='ij'); grid(np.stack([x+k*R*np.cos(T),y+k*R*np.sin(T)/math.cos(TILT)*.985,np.full_like(R,.045)],-1),e,'corona',True); return x,y
 cx,cy=sun()
 STN=M('carnelian'); STN.set(Base_Color=STN.ramp(STN.noise(9,det=4),[(.3,(.20,.006,.003)),(.7,(.52,.030,.009))]),Roughness=.10,Coat_Weight=1.,Coat_Roughness=.03,Subsurface_Weight=.0)
-AG=M('silver'); cv_=AG.at('cav'); AG.set(Base_Color=AG.mix(cv_,AG.ramp(AG.noise(6,det=7,ro=.7),[(.3,(.60,.585,.565)),(.7,(.84,.83,.81))]),(.020,.018,.018)),Metallic=AG.rng(cv_,0,1,1.,.5),Roughness=AG.mix(cv_,AG.ramp(AG.noise(14,det=7,ro=.7),[(.3,(.20,)*3),(.7,(.38,)*3)]),(.6,)*3),Normal=AG.bump(AG.noise(55,det=4),.10,.006))
+STILL=bpy.data.objects.new('still',None); s.collection.objects.link(STILL)
+def silver(name,fixed=False):
+    AG=M(name); cv_=AG.at('cav'); v=None
+    if fixed: t=AG.n('TexCoord'); t.object=STILL; v=t.outputs['Object']
+    AG.set(Base_Color=AG.mix(cv_,AG.ramp(AG.noise(6,det=7,ro=.7,vec=v),[(.3,(.60,.585,.565)),(.7,(.84,.83,.81))]),(.020,.018,.018)),Metallic=AG.rng(cv_,0,1,1.,.5),Roughness=AG.mix(cv_,AG.ramp(AG.noise(14,det=7,ro=.7,vec=v),[(.3,(.20,)*3),(.7,(.38,)*3)]),(.6,)*3),Normal=AG.bump(AG.noise(55,det=4,vec=v),.10,.006)); return AG
+AG=silver('silver'); AGF=silver('silver of the caps',True)
 def stone(x,y,z,r,h=.55):
     n=40; a=np.linspace(0,2*pi,n,endpoint=False); b=np.linspace(0,pi/2,10); return grid(np.array([np.stack([x+r*math.cos(q)*np.cos(a),y+r*math.cos(q)*np.sin(a),np.full(n,z+r*h*math.sin(q))],-1) for q in b]),STN,'stone',True)
 def ring(R,r,x,y,z,rope=0,m=AG,n=None):
     n=n or max(40,int(R*260)); a=np.linspace(0,2*pi,n,endpoint=False); b=np.linspace(0,2*pi,11); A_,B=np.meshgrid(a,b); w=r*(1+(.22*np.sin(A_*rope+B*2) if rope else 0)); return grid(np.stack([x+(R+w*np.cos(B))*np.cos(A_),y+(R+w*np.cos(B))*np.sin(A_),z+w*np.sin(B)],-1),m,'ring',True,cav=(.8*np.clip(-np.sin(A_*rope+B*2),0,1) if rope else 0*A_))
 for i in range(12):
     a=math.radians(30*i); x,y=U(O.DX+O.RR*math.sin(a),O.DY-O.RR*math.cos(a),.03); ring(.098,.020,x,y,.02,14); stone(x,y,.012,.082,.7)
+for i in range(12):      # between them the quarter tones
+    a=math.radians(30*i+15); x,y=U(O.DX+O.RR*math.sin(a),O.DY-O.RR*math.cos(a),.03); ring(.052,.011,x,y,.012,10); stone(x,y,.006,.043,.7)
 for x_ in SW: x,y=U(x_,36); ring(.084,.015,x,y,.012,12); stone(x,y,.004,.070,.7)
 # ---------------------------------------------------------------- the reed
 def reedmat():
@@ -103,15 +110,18 @@ def capmesh(k):
     N,Mr=(1200,220) if fine else (640,120); R,T,g,rope=O.cap(k,N,Mr); sig=(1.0,1.2) if fine else (.6,.7); g=nd.gaussian_filter(g,sig,mode=('nearest','wrap')); h=.012*g+.020*rope; dome=.26+.085*(1-np.clip(R,0,1)**2.6); body=(R<.90); Z=dome+h; Z=np.where(R>.985,Z-.03*((R-.985)/.015)**2,Z); cav=np.clip(1-g*1.35,0,1)*body*(R>.36)*.93+np.clip(1-rope*1.6,0,1)*((R>.905)&(R<.99))*.8; cav=np.where(R<.34,.15,cav); V=np.stack([R*CR*np.cos(T),R*CR*np.sin(T),Z],-1); t=np.arange(N)/N*2*pi
     sk=[]
     for q,z in ((1.02,.250),(1.03,.225),(1.0,.21),(1.0,.04),(1.05,.0)): sk.append(np.stack([CR*q*np.cos(t),CR*q*np.sin(t),np.full(N,z)],-1))
-    o=grid(np.concatenate([V,np.array(sk)]),AG,'cap',True,cav=np.concatenate([cav,np.array([[.2],[.5],[.6],[.6],[.8]])*np.ones(N)])); return o
+    o=grid(np.concatenate([V,np.array(sk)]),AG,'cap',True,cav=np.concatenate([cav,np.array([[.2],[.5],[.6],[.6],[.8]])*np.ones(N)])); o.data.materials.clear(); o.data.materials.append(AGF.m); return o
 NB=21; B0,B1=135.,-135.; KS=1.10; OLD=set(s.objects)
 for k in range(11):
     r=np.random.default_rng(k+20); x,y=U(KX[k],KY[k],.10); base=[]; n=300; a=np.linspace(0,2*pi,n,endpoint=False)
     prof=((.30,.10),(.355,.10),(.362,.085),(.372,.062),(.500,.056),(.512,.085),(.530,.100),(.548,.085),(.556,.0)); grid(np.array([np.stack([x+q*np.cos(a),y+q*np.sin(a),np.full(n,z)],-1) for q,z in prof]),AG,'plate',True,cav=np.array([.2,.1,.5,.95,.95,.7,.05,.3,.8])[:,None]*np.ones(n)); ring(.530,.021,x,y,.095,60); ring(.366,.012,x,y,.092,48)
     for i in range(NB): b=math.radians(90+B0+(B1-B0)*i/(NB-1)); bx,by=x+.437*math.cos(b),y+.437*math.sin(b); ring(.034,.007,bx,by,.066,0,n=26); stone(bx,by,.060,.029,.8)
     for b in range(-3,4): b_=math.radians(-90+b*10.5); q=stone(x+.437*math.cos(b_),y+.437*math.sin(b_),.056,.022 if b else .034,.9); q.data.materials.clear(); q.data.materials.append(AG.m); attr(q.data,'cav',np.zeros(len(q.data.vertices)))
-    o=capmesh(k); PARTS=[p_ for p_ in s.objects if p_.name.split('.')[0] in ('plate','ring','stone') and p_.parent is None and p_ not in OLD]; OLD.update(PARTS); [(setattr(p_,'scale',(KS,)*3),setattr(p_,'location',(x*(1-KS),y*(1-KS),0))) for p_ in PARTS]; o.scale=(KS,)*3; ang=math.radians(135-270*VAL[k]); o.location=(x,y,0); o.rotation_euler=(0,0,ang); q=stone(0,0,.335,.088,.62); q.parent=o; q=ring(.092,.013,0,0,.342,16); q.parent=o
-    for me_,z,w,l in ((AG,.300,.036,.090),(STN,.318,.024,.074)): q=bead(w,l,.030,me_); o2=put(q,'pt',o,(0,.205,z)); o2.rotation_euler=(-.13,0,0); attr(q,'cav',np.full(len(q.vertices),.1))
+    o=capmesh(k); PARTS=[p_ for p_ in s.objects if p_.name.split('.')[0] in ('plate','ring','stone') and p_.parent is None and p_ not in OLD]; OLD.update(PARTS); [(setattr(p_,'scale',(KS,)*3),setattr(p_,'location',(x*(1-KS),y*(1-KS),0))) for p_ in PARTS]; o.scale=(KS,)*3; ang=math.radians(135-270*VAL[k]) if LOOK else -math.radians(360/O.FOLD[k]*J_/24); o.location=(x,y,0); o.rotation_euler=(0,0,ang); o.hide_render=mode=='pointer'
+    for q in (stone(0,0,.335,.088,.62),ring(.092,.013,0,0,.342,16)): q.location=(x,y,0); q.scale=(KS,)*3; OLD.add(q)
+    if not LOOK and (mode!='pointer' or k!=2): continue
+    if mode=='pointer': POINT=o
+    for me_,z,w,l in ((AG,.300,.044,.100),(STN,.318,.031,.084)): q=bead(w,l,.030,me_); o2=put(q,'pt',o,(0,.205,z)); o2.rotation_euler=(-.13,0,0); attr(q,'cav',np.full(len(q.vertices),.1))
 # ---------------------------------------------------------------- the rose of the desert: blades of gypsum, full of sand
 def rose(px,py,size,seed):
     m=M('rose'); no=m.noise(5,det=8,ro=.7); m.set(Base_Color=m.mix(m.at('sa'),m.ramp(no,[(.3,(.42,.300,.235)),(.55,(.64,.510,.425)),(.75,(.80,.71,.62))]),(.56,.48,.40)),Roughness=m.rng(no,.3,.7,.35,.75),Normal=m.bump(m.op('ADD',m.noise(60,det=5),m.op('MULTIPLY',m.noise(9,det=6),1.5)),.6,.020),Coat_Weight=.10,Coat_Roughness=.3); r=np.random.default_rng(seed); x,y=U(px,py,.25)
@@ -137,4 +147,8 @@ cam=bpy.data.cameras.new('c'); cam.sensor_width=36; cam.lens=36*DIST/15.; co=bpy
 r=s.render; r.resolution_x=1500; r.resolution_y=960; r.resolution_percentage=pct; s.cycles.max_bounces=7; s.cycles.glossy_bounces=4; s.cycles.diffuse_bounces=3; s.cycles.blur_glossy=.4; s.cycles.sample_clamp_indirect=6; s.cycles.use_adaptive_sampling=True; s.cycles.adaptive_threshold=.012; s.cycles.denoising_prefilter='ACCURATE'; s.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL'; suf=''
 if len(sys.argv)>8: x,y,w,h=map(float,sys.argv[5:9]); r.use_border=True; r.use_crop_to_border=True; r.border_min_x=x/1500; r.border_max_x=(x+w)/1500; r.border_min_y=1-(y+h)/960; r.border_max_y=1-y/960; suf=sys.argv[9] if len(sys.argv)>9 else ''
 r.image_settings.color_mode='RGBA'; r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_depth='16'
+if mode=='pointer':
+    r.film_transparent=True; [setattr(o,'hide_render',True) for o in s.objects if o.type=='MESH' and o.name.split('.')[0] not in ('pt','sky')]
+    for q in range(37): POINT.rotation_euler[2]=math.radians(135-7.5*q); go(out+'/pointer%d%s.exr'%(q,suf),spp)
+    sys.exit()
 go(out+'/%s%s.exr'%(what,suf),spp)

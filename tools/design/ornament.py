@@ -61,4 +61,4 @@ def cap(k,N,Mr):
         for i in range(n): c.move_to(*q[i]); c.line_to(*q[(i+m)%n]); c.stroke()
     c.set_line_width(.022); c.arc(0,0,.90,0,2*pi); c.stroke(); c.arc(0,0,.36,0,2*pi); c.stroke()
     for x_,y_ in pts(.80,.5): c.arc(x_,y_,.034,0,2*pi); c.fill()
-    g=p.get(); u=(R*np.cos(T)*.98+1/.98*.98)*S; v=(R*np.sin(T)*.98+1/.98*.98)*S; g=nd.map_coordinates(g,[v,u],order=1); rope=np.where((R>.915)&(R<.985),np.abs(np.sin(T*36+R*30)),0); return R,T,g,rope
+    g=p.get(); u=(R*np.cos(T)*.98+1/.98*.98)*S; v=(R*np.sin(T)*.98+1/.98*.98)*S; g=nd.map_coordinates(g,[v,u],order=1); q=n*max(1,round(36/n)); rope=np.where((R>.915)&(R<.985),np.abs(np.sin(T*q+R*30)),0)      ; return R,T,g,rope
