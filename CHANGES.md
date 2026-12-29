@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: when a DAW resets all controllers (CC 121) the sustain pedal is up again, no note stays held. <!-- no-announce -->
 
 ## 1.2
 - A new panel: one big ney of dry cane with its silver ferrule on black hammered metal, an Arabic star pattern under drifted desert sand, eleven silver knobs, no two alike, with a wreath of carnelian that glows with the value
