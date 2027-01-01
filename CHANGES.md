@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.4
 - BREATH: choose what blows the ney. Aftertouch, mod wheel, breath controller (CC 2), expression (CC 11), or Learn any other CC <!-- no-announce -->
 - It drives the player himself: softer is darker, harder is brighter, and a CC at zero is silence. AUTO plays like before <!-- no-announce -->
 
