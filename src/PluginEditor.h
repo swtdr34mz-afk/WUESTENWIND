@@ -87,6 +87,14 @@ private:
     enum { NOTYET, FREE, ASKED, DONE }; std::atomic<int> state { NOTYET };
     hot::Wind w; juce::Image veilSoft, veil; float to = 0, due = 0, calm = 9, greet = 1.6f, pace = 0; double clock = 0; int grainsShown = 0; bool any = false;
 };
+class Breath : public swtd::BreathKey      /* what blows the ney: its name in the star of the floor, and a thread of light as long as the breath that comes in */
+{
+public:
+    explicit Breath(Panel &);
+private:
+    void draw(juce::Graphics &, const juce::String &says, float level, bool over) override;
+    Panel &panel;
+};
 class Help : public swtd::HelpButton { public: using swtd::HelpButton::HelpButton; void paint(juce::Graphics &) override; };
 class Cup : public swtd::KofiButton { public: void paint(juce::Graphics &) override; };
 class Panel : public juce::Component, private juce::Timer
@@ -111,6 +119,7 @@ public:
     WuestenwindProcessor &proc;
     juce::OwnedArray<Control> controls; juce::OwnedArray<Bead> beads;
     Sky window; Air air;
+    Breath blows;
     Cup kofi; Help help { "wuestenwind" };
     juce::Image back; pics::Rgb dark, lit, turns, pointer /* (this one with alpha: 4 bytes) */; double px = 0; int knobSize = 0; juce::Typeface::Ptr face;
 private:

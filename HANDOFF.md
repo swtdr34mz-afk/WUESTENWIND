@@ -44,3 +44,7 @@
 - 1.0 is out (25.12.2026): release with all files, homepage card, manual, Discord post. Homepage pictures: `panel.png` of the build; the manual's from `panel-large.png`.
 - From the independent check, left as it is: the welcome card has the common look of all plugins; at double size the sand's rim is coarser than the rest (it is always worked out 1500 wide).
 - Name checked only by a short web search, not in the trademark register.
+
+## BREATH (January 2027)
+- What blows: AUTO (as before, same sound), aftertouch, or one CC alone from silence to full, with Learn. Shared code: `common/SwtdBreath.h`, test `common/tools/breath_test.h`. Kept with the project (property `breath`), not a parameter, not part of a sound.
+- The switch stands in the star of the floor beside VOLUME.

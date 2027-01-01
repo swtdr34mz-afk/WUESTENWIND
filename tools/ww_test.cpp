@@ -2,6 +2,7 @@
 #include "../src/PluginEditor.h"
 #include "../src/UserPresets.h"
 #include "../src/TipsText.h"
+#include "tools/breath_test.h"      /* (common/tools) */
 #include <iostream>
 int main(int argc, char **argv)
 {
@@ -84,6 +85,8 @@ int main(int argc, char **argv)
     }
     /* the panel, at rest and while it is played */
     welcome::firstRun("WUESTENWIND", false); welcome::seen("WUESTENWIND");
+    if (argc < 3) swtd::breathTest(p, ok, 57, [&] { plain(); set(wwp::VIB, 0); set(wwp::LIFE, 0); set(wwp::ROOM, 0); });
+    plain(); p.setCurrentProgram(0);
     const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(argc > 1 ? argv[1] : "shots"); dir.createDirectory();
     std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor()); auto *e = dynamic_cast<WuestenwindEditor *>(ed.get()); auto &pn = e->panel; pn.air.still = true;
     auto now = [] { return juce::Time::getMillisecondCounterHiRes(); };
@@ -108,6 +111,7 @@ int main(int argc, char **argv)
     run(3, one({ off(55) })); p.setCurrentProgram(0); set(wwp::MAQAM, 0); ok(p.value(wwp::SPLIT) > .5f, "the public picture shows the start state"); run(.1, {}); shot("panel", 1500, 60); shot("panel-large", 2400, 2);
     { const bool was = swtd::HelpSettings::zoom(); swtd::HelpSettings::setZoom(false); const bool off = dynamic_cast<szoom::Tab *>(pn.getComponentAt(248, 464)) == nullptr; swtd::HelpSettings::setZoom(true); const bool on2 = dynamic_cast<szoom::Tab *>(pn.getComponentAt(248, 464)) != nullptr; swtd::HelpSettings::setZoom(was); ok(off && on2, "the ? menu's switch turns the section zoom on and off"); }
     { for (int z = 0; z < 4; z++) { e->zoom.zoomTo(z); e->sharp(); shot("zoom" + juce::String(z), 1500, 3); ok(e->zoom.zoomedSection() == z && pn.px > 1.5, "section " + juce::String(z) + " comes near, sharp: " + juce::String(pn.px, 2)); } e->zoom.zoomTo(-1); e->sharp(); ok(std::abs(pn.px - 1) < .01, "and back"); }
+    e->setSize(1500, 960); e->sharp(); swtd::breathWindow(*e, pn, pn.blows, p, ok, [&] { pn.tick(.033f); }, dir);
     welcome::stateFile("WUESTENWIND").replaceWithText("new"); { std::unique_ptr<juce::AudioProcessorEditor> x(p.createEditor()); auto *w = dynamic_cast<WuestenwindEditor *>(x.get()); w->panel.air.still = true; w->setSize(1500, 960); w->sharp(); w->panel.tick(.03f); ok(w->welcomeCard() != nullptr, "the welcome card shows once"); const auto im = w->createComponentSnapshot(w->getLocalBounds()); juce::File f(dir.getChildFile("welcome.png")); f.deleteFile(); juce::FileOutputStream o(f); juce::PNGImageFormat().writeImageToStream(im, o); } welcome::seen("WUESTENWIND");
     ed.reset();
     /* with its thread: opened and closed at any moment, it never hangs */
