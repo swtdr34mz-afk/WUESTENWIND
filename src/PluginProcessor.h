@@ -6,6 +6,7 @@
 #include "ney.h"
 #include "maqam.h"
 #include "SwtdMidiLearn.h"
+#include "SwtdBreath.h"
 
 namespace wwp {
 enum Param { INST, REED, AIR, LIFE, VIB, RATE, SLIDE, WOOD, WARM, ROOM, SIZE, VOL, MPE, SCALE, WHITE, MAQAM, ROOT, SPLIT, NPARAM };
@@ -75,6 +76,7 @@ public:
     void setUserName(const juce::String &n) { const juce::ScopedLock l(nameLock); user = n; }
     double uiScale = 0.0;
     std::atomic<int> program { 0 };
+    swtd::Breath blower;      /* what blows: velocity and everything on top, or one chosen controller */
     juce::AudioProcessorValueTreeState apvts;
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();

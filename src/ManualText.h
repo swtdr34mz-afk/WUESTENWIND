@@ -10,7 +10,7 @@ static const swtd::ManLine kManual[] = {
     { 'R', "SPLIT Three neys, one keyboard", "On: NEY plays from A3, LOW NEY from E3, BASS NEY below, and a bound line goes from one to the next. Click a name on the cane to play that ney alone." },
     { 'R', "STEP 3 Bind the notes", "Hold a key and press the next one: a finger opens or closes a hole, quick and precise. SLIDE makes it glide." },
     { 'R', "STEP 4 Turn the mod wheel", "Held tones try to break out, a long one may tip over when you let it go. That happens by itself, on any keyboard. The wheel makes the player wilder, LIFE sets how wild he is without it." },
-    { 'R', "STEP 5 Breathe", "Pressure, a breath controller (CC 2) or CC 11 blow harder." },
+    { 'R', "STEP 5 Breathe", "BREATH beside VOLUME: click it and choose what blows, aftertouch, mod wheel, breath controller (CC 2), CC 11, or Learn any other. Then it alone decides, from silence to full. AUTO: velocity, with pressure, CC 2 and CC 11 on top." },
     { 'H', "MPE keyboards", "" },
     { 'P', "Switch MPE on and set the keyboard's bend range to 48. Your bends stay free, only the note you land on belongs to the scale.", "" },
     { 'H', "Thanks", "" },

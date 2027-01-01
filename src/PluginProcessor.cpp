@@ -47,8 +47,9 @@ void WuestenwindProcessor::prepareToPlay(double sr, int block)
 void WuestenwindProcessor::controls()
 {
     auto g = [](float &a, float b) { a += (b - a) * .10f; };
-    const float target = juce::jlimit(0.f, 1.f, cc2 * cc11); g(exprNow, target);
-    tellScale(); { auto *q = &solo; auto &s = q->s; g(s.air, value(AIR)); g(s.life, value(LIFE)); g(s.vib, value(VIB)); g(q->wheel, wheel); g(s.vibHz, value(RATE)); s.slide = value(SLIDE); g(s.wood, value(WOOD)); g(s.reed, value(REED)); g(s.warm, value(WARM)); g(s.room, value(ROOM)); g(s.size, value(SIZE)); q->expr = exprNow; q->pushKey = press1; q->mpe = value(MPE) > .5f; }
+    blower.step(); const float turned = blower.wheel() ? 0.f : wheel;      /* (the mod wheel blows: it does nothing else then) */
+    g(exprNow, blower.chosen() ? 1.f : juce::jlimit(0.f, 1.f, cc2 * cc11));
+    tellScale(); { auto *q = &solo; auto &s = q->s; g(s.air, value(AIR)); g(s.life, value(LIFE)); g(s.vib, value(VIB)); g(q->wheel, turned); g(s.vibHz, value(RATE)); s.slide = value(SLIDE); g(s.wood, value(WOOD)); g(s.reed, value(REED)); g(s.warm, value(WARM)); g(s.room, value(ROOM)); g(s.size, value(SIZE)); q->expr = exprNow; q->blown = blower.blown(); q->hush = swtd::Breath::fade(q->blown); q->touchOnly = blower.touch(); q->pushKey = press1; q->mpe = value(MPE) > .5f; }
 }
 /* which neighbours a finger may brush: the tones of the scale; without one the player goes by what was just played */
 void WuestenwindProcessor::tellScale()
@@ -111,7 +112,7 @@ void WuestenwindProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::Mid
         if (buf.getNumChannels() >= 2) { buf.copyFrom(0, from, L.data(), c); buf.copyFrom(1, from, R.data(), c); } else if (buf.getNumChannels() == 1) for (int i = 0; i < c; i++) buf.setSample(0, from + i, .5f * (L[(size_t)i] + R[(size_t)i]));
         from += c; } };
     choose(); int pos = 0;
-    for (const auto meta : midi) { const int at = juce::jlimit(0, n, meta.samplePosition); if (at > pos) { out(pos, at); pos = at; } if (meta.numBytes > 3) continue; /* (SysEx: nothing here, and copying it would need memory) */ const auto m = meta.getMessage(); if (!midiLearn.handle(m, *this, value(MPE) > .5f && m.getChannel() > 1)) handle(m); }
+    for (const auto meta : midi) { const int at = juce::jlimit(0, n, meta.samplePosition); if (at > pos) { out(pos, at); pos = at; } if (meta.numBytes > 3) continue; /* (SysEx: nothing here, and copying it would need memory) */ const auto m = meta.getMessage(); const bool blew = blower.take(m); if (!midiLearn.handle(m, *this, value(MPE) > .5f && m.getChannel() > 1) && !blew) handle(m); }
     if (pos < n) out(pos, n);
     for (int ch = 2; ch < buf.getNumChannels(); ch++) buf.clear(ch, 0, n);
     float e[3] {}; int note[3]; uint32_t age[3] {}, t = 0; std::fill(std::begin(note), std::end(note), -1);
@@ -128,12 +129,12 @@ void WuestenwindProcessor::setCurrentProgram(int i)
 }
 void WuestenwindProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
-    auto st = apvts.copyState(); st.setProperty("uiScale", uiScale, nullptr); st.setProperty("program", program.load(), nullptr); st.setProperty("user", userName(), nullptr); midiLearn.save(st, *this);
+    auto st = apvts.copyState(); st.setProperty("uiScale", uiScale, nullptr); st.setProperty("program", program.load(), nullptr); st.setProperty("user", userName(), nullptr); blower.save(st); midiLearn.save(st, *this);
     if (auto x = st.createXml()) copyXmlToBinary(*x, dest);
 }
 void WuestenwindProcessor::setStateInformation(const void *data, int size)
 {
-    if (auto x = getXmlFromBinary(data, size)) if (x->hasTagName(apvts.state.getType())) { auto t = juce::ValueTree::fromXml(*x); uiScale = (double)t.getProperty("uiScale", 0.0); program = juce::jlimit(0, getNumPrograms() - 1, (int)t.getProperty("program", 0)); setUserName(t.getProperty("user", "").toString()); midiLearn.load(t, *this);
+    if (auto x = getXmlFromBinary(data, size)) if (x->hasTagName(apvts.state.getType())) { auto t = juce::ValueTree::fromXml(*x); uiScale = (double)t.getProperty("uiScale", 0.0); program = juce::jlimit(0, getNumPrograms() - 1, (int)t.getProperty("program", 0)); setUserName(t.getProperty("user", "").toString()); blower.load(t); midiLearn.load(t, *this);
         if (!t.getChildWithProperty("id", "split").isValid()) t.appendChild(juce::ValueTree("PARAM", { { "id", "split" }, { "value", 0.0 } }), nullptr);      /* a project from 1.0: it plays on one ney, as it did */
         apvts.replaceState(t); }
 }

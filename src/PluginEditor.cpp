@@ -246,7 +246,13 @@ void Air::tick(float dt, float breath, bool looked)
 void Air::paint(juce::Graphics &g) { if (!veil.isValid() || grainsShown + (w.gust > .004f) == 0) return; g.setOpacity(1); g.setImageResamplingQuality(SMOOTH); g.drawImage(veil, getLocalBounds().toFloat());
     if (g.getClipBounds().getHeight() > hot::Wind::FH / 2) pace += (.0025f * (float)(juce::Time::getMillisecondCounterHiRes() - began) - pace) * .2f; }      /* never more than four tenths of the window's time: a slow computer gets fewer pictures */
 
-Panel::Panel(WuestenwindProcessor &p) : proc(p), window(*this)
+Breath::Breath(Panel &p) : swtd::BreathKey(p.proc.blower, "WHAT BLOWS THE NEY"), panel(p) {}
+void Breath::draw(juce::Graphics &g, const juce::String &says, float level, bool over)
+{
+    const float x = (float)getWidth() * .5f; g.setColour(SILVER.withAlpha(over ? 1.f : .96f)); for (float d : { -.35f, .35f }) panel.write(g, "BREATH", { x + d, 14.8f }, 19, .06f);      /* (as heavy as the names in the picture) */
+    panel.hotText(g, says, juce::Rectangle<float>((float)getWidth() - 8, 40).withCentre({ x, 102.f }), 22, .06f, 1); if (level >= 0) thread(g, { x - 52, 102.f + 24, 104, 2.4f }, level, SILVER.withAlpha(.20f), EMBER, INK);
+}
+Panel::Panel(WuestenwindProcessor &p) : proc(p), window(*this), blows(*this)
 {
     setSize(W, H); setOpaque(true);
     { const auto m = pics::data("KufamMedium_ttf"); face = juce::Typeface::createSystemTypefaceFor(m.getData(), m.getSize()); }
@@ -255,6 +261,7 @@ Panel::Panel(WuestenwindProcessor &p) : proc(p), window(*this)
     for (int i = 0; i < 11; i++) { auto *c = controls.add(new Control(*this, i, rowK[i])); c->setBounds(juce::roundToInt(KNOB_X[i]) - Control::SIDE / 2, juce::roundToInt(KNOB_Y[i]) - Control::SIDE / 2, Control::SIDE, Control::SIDE); addAndMakeVisible(c); }
     air.setBounds(0, 0, W, H); addAndMakeVisible(air);
     help.withZoom().withManual(kManual, juce::String::fromUTF8("W\xc3\x9cSTENWIND")); help.setBounds(310, 22, 28, 28); addAndMakeVisible(help); kofi.setBounds(346, 22, 28, 28); addAndMakeVisible(kofi);
+    blows.setBounds((int)KNOB_X[5] - 74, 706, 148, 142); addAndMakeVisible(blows);
     entry.setBounds(NAME.reduced(2, 4)); entry.setFont(font(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", EMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff120a08)); entry.setColour(juce::TextEditor::outlineColourId, EMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, EMBER); entry.setColour(juce::TextEditor::textColourId, INK); entry.setColour(juce::TextEditor::highlightColourId, EMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     entry.onReturnKey = [this] { done(true); }; entry.onEscapeKey = [this] { done(false); }; addChildComponent(entry);
@@ -371,7 +378,7 @@ void Cup::paint(juce::Graphics &g)
 void Panel::tick(float dt)
 {
     clock += dt; const auto m = getMouseXYRelative(); const bool looked = m != mouse && getLocalBounds().contains(m); mouse = m; float breath = 0; for (int i = 0; i < 3; i++) breath = juce::jmax(breath, proc.breathOf(i));
-    window.step(dt); air.tick(dt, breath, looked);
+    window.step(dt); blows.tick(); air.tick(dt, breath, looked);
     for (auto *c : controls) { auto *p = proc.param(c->param); if (std::abs(p->getValue() - c->drawn) > 1e-5f) { c->repaint(); if (c->param == shown) repaint(DISPLAY); } else if (proc.midiLearn.isLearning(p->getParameterIndex())) c->repaint(); }
     if (note.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() > noteEnd) { note = {}; repaint(DISPLAY); }
     if (seen != soundName()) { seen = soundName(); repaint(DISPLAY); }
@@ -391,6 +398,7 @@ WuestenwindEditor::WuestenwindEditor(WuestenwindProcessor &p) : AudioProcessorEd
         swtd::Found f; if (auto *k = dynamic_cast<ww_ui::Control *>(&c)) { f.param = proc.param(k->param); f.label = DEF[k->param].name; }
         else if (auto *b = dynamic_cast<ww_ui::Bead *>(&c)) f.label = DEF[b->param].name;
         else if (&c == &panel.window) f.label = Sky::onDisc(at) != Sky::NOWHERE ? "THE DISC" : "THE NEYS";
+        else if (&c == &panel.blows) f.label = "BREATH";
         else if (&c == &panel) f.label = panel.at(at);
         return f; });
     values = std::make_unique<swtd::ValueEntry>(this, *tips);
