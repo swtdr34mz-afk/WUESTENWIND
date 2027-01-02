@@ -15,4 +15,5 @@ static const swtd::ManLine kManual[] = {
     { 'P', "Switch MPE on and set the keyboard's bend range to 48. Your bends stay free, only the note you land on belongs to the scale.", "" },
     { 'H', "Thanks", "" },
     { 'P', "The colour was measured on \"Scale of Huzzam Makam\" by ajaysm (freesound.org/s/194637, CC BY 4.0) and \"Ney Phrase Single Note\" by yurci (freesound.org/s/328744, CC BY 3.0).", "" },
+    { 0, nullptr, nullptr },   /* the end: without it the manual reads on behind the list */
 };
