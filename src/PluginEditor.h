@@ -3,6 +3,7 @@
 /* A ney, dry and close, on a tray of blackened metal with a star pattern, sand blown over it; a darkened sun is the disc of the scales, eleven knobs of old silver with a wreath of carnelian.
  * Everything is one rendered picture (tools/design/scene.py); light from within shows what sounds and what is set, and the player's breath is the wind that drives the sand (HotWind.h). */
 #pragma once
+#include "../common/SwtdPicture.h"
 #include "PluginProcessor.h"
 #include "Pictures.h"
 #include "HotWind.h"
@@ -145,5 +146,6 @@ private:
     std::unique_ptr<swtd::Tips> tips; std::unique_ptr<swtd::ValueEntry> values; std::unique_ptr<welcome::Card> card; double nearBefore = 0;
     double wanted() const;
     WuestenwindProcessor &proc; bool ready = false;
+    swtd::SoftWindow softWindow { *this };      /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(WuestenwindEditor)
 };
